@@ -13,6 +13,7 @@ from aidivid.ai.device import detect_device
 from aidivid.ai.proposals import Proposal, make_proposal
 from aidivid.ai.providers import LLM, AIUnavailableError, Transcriber, to_srt, to_vtt
 from aidivid.ai.silence import SilenceError, cut_commands, detect_silences, filler_intervals
+from aidivid.ai.toolbox import AITools
 from aidivid.audio.sync import SyncError, decode_mono, estimate_offset
 from aidivid.core.commands import Command
 from aidivid.core.errors import AIDividError
@@ -65,7 +66,9 @@ def install_ai_routes(
     service: ProjectService,
     transcriber: Transcriber | None,
     llm: LLM | None,
+    tools: AITools | None = None,
 ) -> None:
+    extra = tools or AITools()
     proposals: OrderedDict[str, Proposal] = OrderedDict()
 
     def remember(p: Proposal) -> ProposalOut:
@@ -94,6 +97,10 @@ def install_ai_routes(
             llm=llm is not None,
             device=device.kind,
             detail=device.detail,
+            visual_search=extra.searcher is not None,
+            stems=extra.stems is not None,
+            background_removal=extra.matting is not None,
+            speech=extra.speech is not None,
         )
 
     @app.post("/v1/ai/transcriptions", operation_id="transcribeMedia")

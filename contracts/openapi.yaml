@@ -346,6 +346,82 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/visual-search:
+    post:
+      operationId: searchVisual
+      summary: Busca por texto en un video con CLIP local (F-17)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VisualSearchIn" }
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VisualSearchOut" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/stems:
+    post:
+      operationId: separateStems
+      summary: Separa voz, batería, bajo y otros con Demucs local (F-20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaIdIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneratedFiles" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/background-removal:
+    post:
+      operationId: removeBackground
+      summary: Quita el fondo de una imagen con U2-Net local (F-18)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MediaIdIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneratedFiles" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/speech:
+    post:
+      operationId: synthesizeSpeech
+      summary: Sintetiza voz con Piper local (F-19)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SpeechIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GeneratedFiles" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/ai/silence-proposals:
     post:
       operationId: proposeSilenceCuts
@@ -655,6 +731,51 @@ components:
         llm: { type: boolean }
         device: { type: string }
         detail: { type: string }
+        visual_search: { type: boolean, default: false }
+        stems: { type: boolean, default: false }
+        background_removal: { type: boolean, default: false }
+        speech: { type: boolean, default: false }
+    VisualSearchIn:
+      type: object
+      additionalProperties: false
+      required: [media_id, query]
+      properties:
+        media_id: { type: string, minLength: 1 }
+        query: { type: string, minLength: 1, maxLength: 200 }
+        k: { type: integer, minimum: 1, maximum: 20, default: 5 }
+        every_s: { type: number, minimum: 0.5, maximum: 60, default: 2.0 }
+    VisualSearchOut:
+      type: object
+      additionalProperties: false
+      required: [hits]
+      properties:
+        hits:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [seconds, score]
+            properties:
+              seconds: { type: number }
+              score: { type: number }
+    MediaIdIn:
+      type: object
+      additionalProperties: false
+      required: [media_id]
+      properties:
+        media_id: { type: string, minLength: 1 }
+    SpeechIn:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 5000 }
+    GeneratedFiles:
+      type: object
+      additionalProperties: false
+      required: [files]
+      properties:
+        files: { type: array, items: { type: string } }
     SilenceProposalIn:
       type: object
       additionalProperties: false

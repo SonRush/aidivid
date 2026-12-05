@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- API: `/v1/ai/visual-search`, `/v1/ai/stems`, `/v1/ai/background-removal` y `/v1/ai/speech`; `aidivid run --models-dir models` carga lo que haya (503 si falta). Salidas solo en `<proyecto>/ai-output/`; estado en `/v1/ai/status`. UI pendiente.
 - IA local: LLM vía Ollama en loopback (ADR-0012), búsqueda visual con CLIP, quitar fondo con U²-Net, separación de pistas con Demucs y voz con Piper (proceso externo); evaluación del copiloto con modelo real.
 - Prueba de emisión RTMP de extremo a extremo contra un receptor local; autorrevisión de seguridad (`docs/security-review-ia.md`); ADR-0011 (AAF aplazada).
 - Fase 10: flujo de release por etiqueta (fuente, SBOM, SHA256SUMS) y guía `docs/release.md`; sin publicar nada.

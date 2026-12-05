@@ -29,6 +29,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--ollama-model", default=None, help="modelo de lenguaje local (Ollama en 127.0.0.1)"
     )
     run.add_argument("--ollama-port", type=int, default=11434, help="puerto de Ollama en 127.0.0.1")
+    run.add_argument(
+        "--models-dir", type=Path, default=None, help="carpeta con modelos locales ya descargados"
+    )
     run.add_argument("--ui-dir", type=Path, default=None, help="carpeta de la UI compilada")
 
     mcp = sub.add_parser(
@@ -55,6 +58,7 @@ def _run(
     ui_dir: Path | None,
     ollama_model: str | None = None,
     ollama_port: int = 11434,
+    models_dir: Path | None = None,
 ) -> int:
     """Arranca el servidor (importación diferida: doctor y version no cargan FastAPI)."""
     from aidivid.media.tools import ToolMissingError, find_tool  # noqa: PLC0415
@@ -73,8 +77,19 @@ def _run(
         if not llm.available():
             msg = "Aviso: el modelo local no responde; el copiloto dara error 503."
             print(msg, file=sys.stderr)  # noqa: T201
+    tools = None
+    if models_dir is not None:
+        from aidivid.ai.toolbox import load_tools  # noqa: PLC0415
+
+        try:
+            ffmpeg: str | None = find_tool("ffmpeg")
+        except ToolMissingError:
+            ffmpeg = None
+        tools, notes = load_tools(models_dir, ffmpeg)
+        for note in notes:
+            print(f"Aviso IA: {note}", file=sys.stderr)  # noqa: T201
     try:
-        serve(port, open_browser=open_browser, ui_dir=ui_dir, llm=llm)
+        serve(port, open_browser=open_browser, ui_dir=ui_dir, llm=llm, tools=tools)
     except OSError as exc:
         print(f"No se pudo abrir el puerto: {exc}", file=sys.stderr)  # noqa: T201
         return 1
@@ -118,5 +133,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             ui_dir=args.ui_dir,
             ollama_model=args.ollama_model,
             ollama_port=args.ollama_port,
+            models_dir=args.models_dir,
         )
     return 2  # pragma: no cover - argparse ya exige un subcomando válido

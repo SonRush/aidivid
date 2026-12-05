@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from aidivid import __version__
 from aidivid.ai.providers import LLM, Transcriber
+from aidivid.ai.toolbox import AITools
 from aidivid.core.timeline import Timeline, timeline_to_dict
 from aidivid.media.tools import ToolMissingError
 from aidivid.render.profiles import PROFILES, available_encoders, candidate_encoders
@@ -44,6 +45,7 @@ from aidivid.server.security import (
     security_middleware,
 )
 from aidivid.server.service import Opened, ProjectService
+from aidivid.server.tools_routes import install_tools_routes
 
 FALLBACK_PAGE = (
     "<!doctype html><meta charset=utf-8><title>AIDivid</title>"
@@ -98,6 +100,7 @@ def create_app(
     *,
     transcriber: Transcriber | None = None,
     llm: LLM | None = None,
+    tools: AITools | None = None,
     recorder_factory: RecorderFactory = default_factory,
 ) -> FastAPI:
     """Crea la aplicación con su token efímero y, opcionalmente, la UI compilada."""
@@ -121,7 +124,10 @@ def create_app(
     app.middleware("http")(security_middleware)
     install_handlers(app)
     service: ProjectService = app.state.service
-    install_ai_routes(app, service, transcriber, llm)
+    ai_tools = tools or AITools()
+    engine = transcriber or ai_tools.transcriber
+    install_ai_routes(app, service, engine, llm, ai_tools)
+    install_tools_routes(app, service, ai_tools)
     install_capture_routes(app, service, recorder_factory)
     app.state.exports = exports
 

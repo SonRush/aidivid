@@ -10,6 +10,7 @@ from pathlib import Path
 import uvicorn
 
 from aidivid.ai.providers import LLM
+from aidivid.ai.toolbox import AITools
 from aidivid.obs import default_log_dir, log_event, setup_logging
 from aidivid.server.app import create_app
 from aidivid.server.security import new_token
@@ -37,11 +38,12 @@ def serve(
     open_browser: bool = True,
     ui_dir: Path | None = None,
     llm: LLM | None = None,
+    tools: AITools | None = None,
 ) -> None:
     """Arranca el servidor y bloquea hasta que se detiene (Ctrl+C)."""
     setup_logging(default_log_dir())
     token = new_token()
-    app = create_app(token, ui_dir or default_ui_dir(), llm=llm)
+    app = create_app(token, ui_dir or default_ui_dir(), llm=llm, tools=tools)
     sock = bind_local_socket(port)
     actual_port = sock.getsockname()[1]
     # El token va en el fragmento (#): el navegador no lo envía al servidor ni queda en registros.

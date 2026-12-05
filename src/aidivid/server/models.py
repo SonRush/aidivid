@@ -186,6 +186,38 @@ class AIStatus(_Strict):
     llm: bool
     device: str
     detail: str
+    visual_search: bool = False
+    stems: bool = False
+    background_removal: bool = False
+    speech: bool = False
+
+
+class VisualSearchIn(_Strict):
+    media_id: str = Field(min_length=1)
+    query: str = Field(min_length=1, max_length=200)
+    k: int = Field(default=5, ge=1, le=20)
+    every_s: float = Field(default=2.0, ge=0.5, le=60)
+
+
+class VisualHit(_Strict):
+    seconds: float
+    score: float
+
+
+class VisualSearchOut(_Strict):
+    hits: list[VisualHit]
+
+
+class MediaIdIn(_Strict):
+    media_id: str = Field(min_length=1)
+
+
+class SpeechIn(_Strict):
+    text: str = Field(min_length=1, max_length=5000)
+
+
+class GeneratedFiles(_Strict):
+    files: list[str]
 
 
 class SyncProposalIn(_Strict):

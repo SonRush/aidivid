@@ -120,3 +120,7 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[DECISIÓN]** `piper-tts` es **GPL-3.0**: contradice la regla 1 de `docs/license-audit.md`, así que NO es dependencia ni se importa; se ejecuta como proceso externo (el usuario lo instala). Revísalo.
 - **[DECISIÓN]** `[tool.uv] environments` limitado a Windows y Linux (demucs fija `numpy<2` en macOS Intel y rompía el lock universal).
 - **[PENDIENTE]** Ninguno de estos módulos está expuesto aún en la API ni la UI (solo biblioteca + pruebas); F-17/18/19/20 pasan a `partial`; F-22 (B-roll) sigue bloqueada por falta de UI/flujo. torch añade ~1 GB a `.venv` (D:).
+
+### 2026-12-05 — Módulos de IA expuestos en la API
+- `ai/toolbox.py` carga CLIP, Demucs, U²-Net, Piper y Whisper desde `--models-dir`; rutas en `server/tools_routes.py`; contrato actualizado. Verificado: 330 pruebas, ruff, mypy, import-linter; carga real de los 5 modelos OK.
+- Pendiente: controles en la UI; evaluar calidad con medios reales.
