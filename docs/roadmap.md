@@ -1,6 +1,6 @@
 # Hoja de ruta pública
 
-El plan por fases está en [PLAN.md](../PLAN.md). Estado actual: **Fase 1 (requisitos, arquitectura y contratos)** — Fase 0 completada.
+El plan por fases está en [PLAN.md](../PLAN.md). Estado actual: **Fase 2 (esqueleto andante)** — Fases 0 y 1 completadas; pendiente medir sincronía A/V del navegador y probar el lanzador en un Windows limpio.
 
 ## Fuera de la versión 1.0 (*Won't v1*)
 
