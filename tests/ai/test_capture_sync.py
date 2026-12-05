@@ -153,7 +153,10 @@ def test_killed_recording_is_still_recoverable(tmp_path: Path) -> None:
         build_record_args(find_tool("ffmpeg"), out, inputs=TEST_SOURCE),
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )  # fmt: skip
-    time.sleep(2.0)
+    deadline = time.monotonic() + 15
+    while (not out.exists() or out.stat().st_size < 4096) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    time.sleep(0.5)
     proc.kill()  # caída brusca: sin cierre limpio
     proc.wait()
     fixed = recover(find_tool("ffmpeg"), out)

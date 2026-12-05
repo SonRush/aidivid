@@ -11,7 +11,9 @@ import urllib.parse
 from collections.abc import Mapping
 from fractions import Fraction
 from pathlib import PurePath
-from xml.etree import ElementTree as ET  # nosec B405 - solo para construir
+
+# nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
+from xml.etree import ElementTree as ET  # nosec B405 - solo construye, no analiza
 
 from defusedxml import ElementTree as SafeET  # type: ignore[import-untyped]
 
