@@ -25,6 +25,10 @@ def build_parser() -> argparse.ArgumentParser:
     run = sub.add_parser("run", help="arranca el servidor local y abre la interfaz")
     run.add_argument("--port", type=int, default=0, help="puerto en 127.0.0.1 (0 = uno libre)")
     run.add_argument("--no-browser", action="store_true", help="no abrir el navegador")
+    run.add_argument(
+        "--ollama-model", default=None, help="modelo de lenguaje local (Ollama en 127.0.0.1)"
+    )
+    run.add_argument("--ollama-port", type=int, default=11434, help="puerto de Ollama en 127.0.0.1")
     run.add_argument("--ui-dir", type=Path, default=None, help="carpeta de la UI compilada")
 
     mcp = sub.add_parser(
@@ -44,7 +48,14 @@ def _configure_output() -> None:
             reconfigure(encoding="utf-8", errors="replace")
 
 
-def _run(port: int, *, open_browser: bool, ui_dir: Path | None) -> int:
+def _run(
+    port: int,
+    *,
+    open_browser: bool,
+    ui_dir: Path | None,
+    ollama_model: str | None = None,
+    ollama_port: int = 11434,
+) -> int:
     """Arranca el servidor (importación diferida: doctor y version no cargan FastAPI)."""
     from aidivid.media.tools import ToolMissingError, find_tool  # noqa: PLC0415
     from aidivid.server.runtime import serve  # noqa: PLC0415
@@ -54,8 +65,16 @@ def _run(port: int, *, open_browser: bool, ui_dir: Path | None) -> int:
             find_tool(tool)
         except ToolMissingError as exc:
             print(f"Aviso: {exc} (la importacion de medios no funcionara).", file=sys.stderr)  # noqa: T201
+    llm = None
+    if ollama_model:
+        from aidivid.ai.ollama import OllamaLLM  # noqa: PLC0415
+
+        llm = OllamaLLM(ollama_model, ollama_port)
+        if not llm.available():
+            msg = "Aviso: el modelo local no responde; el copiloto dara error 503."
+            print(msg, file=sys.stderr)  # noqa: T201
     try:
-        serve(port, open_browser=open_browser, ui_dir=ui_dir)
+        serve(port, open_browser=open_browser, ui_dir=ui_dir, llm=llm)
     except OSError as exc:
         print(f"No se pudo abrir el puerto: {exc}", file=sys.stderr)  # noqa: T201
         return 1
@@ -93,5 +112,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "mcp":
         return _mcp(args.project)
     if args.command == "run":
-        return _run(args.port, open_browser=not args.no_browser, ui_dir=args.ui_dir)
+        return _run(
+            args.port,
+            open_browser=not args.no_browser,
+            ui_dir=args.ui_dir,
+            ollama_model=args.ollama_model,
+            ollama_port=args.ollama_port,
+        )
     return 2  # pragma: no cover - argparse ya exige un subcomando válido
