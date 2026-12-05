@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aidivid"
+version = "0.0.1"
+description = "AIDivid (AI Director Video): editor de vídeo con IA local, abierto y sin cuentas"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "AIDivid contributors" }]
+classifiers = [
+  "Development Status :: 1 - Planning",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Video :: Non-Linear Editor",
+]
+dependencies = []  # Fase 0: solo biblioteca estándar
+
+[project.scripts]
+aidivid = "aidivid.cli:main"
+
+[dependency-groups]
+dev = [
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "import-linter>=2.1",
+  "bandit>=1.8",
+  "pip-audit>=2.7",
+  "cyclonedx-bom>=5.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aidivid"]
+
+# ---------------------------------------------------------------- calidad
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "C4", "PT", "RUF", "N", "PL", "T20"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "PLR0913"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests"]
+warn_unreachable = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config --cov=aidivid --cov-report=term-missing --cov-fail-under=80"
+xfail_strict = true
+
+[tool.coverage.run]
+branch = true
+source = ["aidivid"]
+
+[tool.coverage.report]
+exclude_also = ["if __name__ == .__main__.:", "raise NotImplementedError"]
+
+[tool.bandit]
+exclude_dirs = ["tests", ".venv"]
+
+# Capas: las dependencias solo van hacia abajo (ver docs/adr/0004).
+[tool.importlinter]
+root_package = "aidivid"
+
+[[tool.importlinter.contracts]]
+name = "Capas de AIDivid"
+type = "layers"
+layers = [
+  "aidivid.cli",
+  "aidivid.doctor | aidivid.server | aidivid.mcp",
+  "aidivid.render",
+  "aidivid.media | aidivid.audio | aidivid.color | aidivid.ai | aidivid.interchange",
+  "aidivid.core",
+]

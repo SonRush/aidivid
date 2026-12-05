@@ -1,0 +1,46 @@
+# Entornos y caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node / UI
+node_modules/
+apps/ui/dist/
+
+# Datos locales del usuario: NUNCA se versionan (medios, modelos, proyectos, registros)
+/media/
+/models/
+/projects/
+/cache/
+*.log
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.safetensors
+*.gguf
+*.onnx
+*.pt
+
+# Secretos y entorno
+.env
+.env.*
+*.pem
+*.key
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

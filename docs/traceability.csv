@@ -1,0 +1,26 @@
+requirement,priority,design_ref,test_ref,status
+C-01,Must,docs/adr/0002-distribucion-sin-exe.md,tests/policy/test_policy.py::test_no_forbidden_terms,verified
+C-02,Must,docs/adr/0005-licencia-apache-2.md,tests/policy/test_policy.py::test_no_forbidden_terms,verified
+C-03,Must,docs/adr/0002-distribucion-sin-exe.md,tests/policy/test_policy.py::test_no_binaries_tracked,verified
+C-04,Must,docs/adr/0003-stack.md,tests/policy/test_policy.py::test_no_network_imports,verified
+C-05,Must,docs/process.md,CI workflow ci.yml,planned
+C-06,Must,REUSE.toml,CI job reuse,planned
+C-07,Must,docs/process.md,this file,planned
+NF-02,Must,docs/threat-model.md,CI job gitleaks,planned
+NF-03,Must,docs/threat-model.md,CI job audit,planned
+NF-04,Must,docs/threat-model.md,tests/policy/test_policy.py,verified
+NF-12,Must,docs/adr/0002-distribucion-sin-exe.md,CI matrix windows-latest + ubuntu-latest,planned
+NF-14,Must,docs/adr/0004-estructura-del-repositorio.md,uv run lint-imports,verified
+NF-17,Must,docs/adr/0005-licencia-apache-2.md,CI job reuse,planned
+F-01,Must,,tests/integration (Fase 2),pending
+F-02,Must,,tests/unit + e2e (Fase 2-3),pending
+F-03,Must,,tests/unit/core (Fase 3),pending
+F-04,Must,,e2e + benchmark (Fase 3),pending
+F-06,Must,,tests/integration/render (Fase 3),pending
+F-07,Must,,tests/unit/render + imagen (Fase 4),pending
+F-09,Must,,tests/unit/color (Fase 4),pending
+F-11,Must,,tests/integration/audio (Fase 4),pending
+F-12,Must,,tests/integration/render (Fase 4),pending
+F-13,Must,,tests/ai/eval (Fase 5),pending
+F-14,Must,,tests/ai (Fase 5),pending
+F-15,Must,,tests/ai + e2e (Fase 5),pending

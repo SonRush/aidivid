@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 AIDivid contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Manifiesto de artefactos externos (binarios/modelos) que AIDivid puede descargar con permiso
+# explícito del usuario. Cada entrada exige URL fija + SHA-256 + licencia. Vacío en la Fase 0;
+# se llena en la Fase 5 (FFmpeg LGPL, ver ADR-0002). Nada se descarga sin pasar por aquí.
+schema = 1
+artifacts = []
