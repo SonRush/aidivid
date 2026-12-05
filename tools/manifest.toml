@@ -18,3 +18,105 @@ size_bytes = 171091974
 license = "LGPL-2.1-or-later"
 source_code = "https://github.com/FFmpeg/FFmpeg"
 status = "candidate"  # candidate -> approved tras la prueba de la Fase 5
+
+# --- Modelos de IA (descargados y verificados el 2026-12-05; uso solo con permiso explícito) ---
+
+[[artifacts]]
+id = "model-whisper-base-config-json"
+name = "faster-whisper-base (Systran)"
+filename = "config.json"
+url = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/config.json"
+sha256 = "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a"
+size_bytes = 2309
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-whisper-base-model-bin"
+name = "faster-whisper-base (Systran)"
+filename = "model.bin"
+url = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/model.bin"
+sha256 = "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9"
+size_bytes = 145217532
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-whisper-base-tokenizer-json"
+name = "faster-whisper-base (Systran)"
+filename = "tokenizer.json"
+url = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/tokenizer.json"
+sha256 = "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab"
+size_bytes = 2203239
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-whisper-base-vocabulary-txt"
+name = "faster-whisper-base (Systran)"
+filename = "vocabulary.txt"
+url = "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/vocabulary.txt"
+sha256 = "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913"
+size_bytes = 459861
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-qwen3-4b-qwen3-4b-q4-k-m-gguf"
+name = "Qwen3-4B Q4_K_M (Qwen)"
+filename = "Qwen3-4B-Q4_K_M.gguf"
+url = "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"
+sha256 = "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
+size_bytes = 2497280256
+license = "Apache-2.0"
+status = "candidate"
+
+[[artifacts]]
+id = "model-clip-vit-b32-open-clip-model-safetensors"
+name = "CLIP ViT-B/32 laion2B (OpenCLIP)"
+filename = "open_clip_model.safetensors"
+url = "https://huggingface.co/laion/CLIP-ViT-B-32-laion2B-s34B-b79K/resolve/1a25a446712ba5ee05982a381eed697ef9b435cf/open_clip_model.safetensors"
+sha256 = "ac4f8c4b88af6d963118cbf40ad93176d092abbedfcb752601ae1866352656e6"
+size_bytes = 605143316
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-demucs-955717e8-8726e21a-th"
+name = "Demucs htdemucs"
+filename = "955717e8-8726e21a.th"
+url = "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th"
+sha256 = "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4"
+size_bytes = 84141911
+license = "MIT"
+status = "candidate"
+
+[[artifacts]]
+id = "model-rembg-u2net-onnx"
+name = "U2-Net (rembg)"
+filename = "u2net.onnx"
+url = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx"
+sha256 = "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491"
+size_bytes = 175997641
+license = "Apache-2.0"
+status = "candidate"
+
+[[artifacts]]
+id = "model-piper-es-es-davefx-medium-onnx"
+name = "Piper es_ES davefx medium"
+filename = "es_ES-davefx-medium.onnx"
+url = "https://huggingface.co/rhasspy/piper-voices/resolve/0e65c26a78e9a841beb05f417d0240aca74d38cb/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx"
+sha256 = "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"
+size_bytes = 63221984
+license = "CC0"
+status = "candidate"
+
+[[artifacts]]
+id = "model-piper-es-es-davefx-medium-onnx-json"
+name = "Piper es_ES davefx medium"
+filename = "es_ES-davefx-medium.onnx.json"
+url = "https://huggingface.co/rhasspy/piper-voices/resolve/0e65c26a78e9a841beb05f417d0240aca74d38cb/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json"
+sha256 = "7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256"
+size_bytes = 6175
+license = "CC0"
+status = "candidate"

@@ -96,3 +96,10 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** Solo están en disco: ninguna función de IA los usa todavía (WER base, búsqueda visual, stems, quitar fondo, TTS sin integrar; F-17/18/19/20/22 siguen sin implementar). Falta añadirlos a `tools/manifest.toml` con URL y SHA-256.
 - **Hecho:** captura real con `gdigrab` (4 s, H.264, 3840×1080, 4,8 MB, `rc` 0); archivo borrado sin abrirlo.
 - **Nota:** los «1,9 GB libres» eran el disco C: (carpeta temporal); el proyecto está en D: con 1,7 TB libres.
+
+### Conexión de modelos (sesión de la mañana)
+- **Hecho:** los 10 archivos de modelos (Whisper base, Qwen3-4B, CLIP, Demucs, U²-Net, Piper) están en `tools/manifest.toml` con URL inmutable (revisión fijada en Hugging Face), SHA-256, tamaño y licencia; las URLs responden 200 y las huellas coinciden con lo descargado. Estado `candidate`.
+- **Hecho:** extra `ai` instalado en `.venv` (D:, caché de uv en D:). Hallazgo: `av` 19 rompe faster-whisper 1.2.1 (`metadata_errors`); el extra fija `av>=16,<17`.
+- **Hecho (línea base):** `tools/eval_wer.py` con Whisper `base`, CPU, voz sintética es-MX (Sabina) de 10 s: **WER 0,385**, 1,9 s de transcripción, 32 palabras con tiempos. Falla en «edición de vídeo» y «añadir subtítulos». Es una línea base con 1 audio sintético: no representa voz humana; falta un corpus real y probar `small`/`large-v3-turbo`.
+- **[DECISIÓN pendiente]** LLM local (Qwen3-4B): `llama-cpp-python` necesita compilar en Windows. Hay Ollama (`E:\Ollama`) y LM Studio ya instalados; un adaptador HTTP a `127.0.0.1` exigiría ampliar la lista de red permitida de la prueba de política (hoy solo `server/` y `ai/artifacts.py`) con un ADR. No lo hice sin tu visto bueno.
+- **[PENDIENTE]** CLIP, Demucs, U²-Net y Piper siguen sin integrarse (necesitan onnxruntime/torch según el caso: Demucs requiere PyTorch, varios GB); F-17/18/19/20/22 siguen sin implementar.
