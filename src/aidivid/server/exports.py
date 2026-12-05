@@ -31,6 +31,7 @@ class ExportJob:
     plan: RenderPlan | None = field(default=None, repr=False)
     profile_obj: Profile | None = field(default=None, repr=False)
     output: Path | None = field(default=None, repr=False)
+    loudness_lufs: float | None = None
 
 
 class ExportManager:
@@ -43,9 +44,12 @@ class ExportManager:
         self._worker = threading.Thread(target=self._loop, name="aidivid-export", daemon=True)
         self._worker.start()
 
-    def submit(self, plan: RenderPlan, profile: Profile, output: Path) -> ExportJob:
+    def submit(
+        self, plan: RenderPlan, profile: Profile, output: Path, loudness_lufs: float | None = None
+    ) -> ExportJob:
         job = ExportJob(id=str(uuid.uuid4()), profile=profile.id)
         job.plan, job.profile_obj, job.output = plan, profile, output
+        job.loudness_lufs = loudness_lufs
         with self._lock:
             self._jobs[job.id] = job
         self._queue.put(job.id)
@@ -93,7 +97,12 @@ class ExportManager:
 
         try:
             result = export(
-                job.plan, job.profile_obj, job.output, on_progress=progress, cancel=job.cancel
+                job.plan,
+                job.profile_obj,
+                job.output,
+                on_progress=progress,
+                cancel=job.cancel,
+                loudness_lufs=job.loudness_lufs,
             )
         except ExportCancelledError:
             job.status = "cancelled"

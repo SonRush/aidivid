@@ -11,7 +11,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from aidivid.core.captions import CaptionError, parse_captions
+from aidivid.core.effects import EffectError, parse_effect, shift_effects
 from aidivid.core.timeline import (
+    Caption,
     Clip,
     EditError,
     Marker,
@@ -70,13 +73,18 @@ def _split(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     at = _int(a, "at")
     if not clip.start < at < clip.end:
         raise EditError("el punto de corte debe estar dentro del clip")
-    left = replace(clip, duration=at - clip.start)
+    offset = at - clip.start
+    left = replace(
+        clip, duration=offset, effects=tuple(e for e in clip.effects if e.type != "fade_out")
+    )
     right = Clip(
         id=_fresh(tl, a, "new_id"),
         media_id=clip.media_id,
         start=at,
-        source_in=clip.source_in + (at - clip.start),
+        source_in=clip.source_in + offset,
         duration=clip.end - at,
+        effects=shift_effects(tuple(e for e in clip.effects if e.type != "fade_in"), offset),
+        gain_db=clip.gain_db,
     )
     others = tuple(c for c in track.clips if c.id != clip.id)
     return tl.replace_track(with_clips(track, (*others, left, right)))
@@ -102,7 +110,7 @@ def _trim(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     if edge == "start":
         new = replace(
             clip, start=clip.start + delta, source_in=clip.source_in + delta,
-            duration=clip.duration - delta,
+            duration=clip.duration - delta, effects=shift_effects(clip.effects, delta),
         )  # fmt: skip
     elif edge == "end":
         new = replace(clip, duration=clip.duration + delta)
@@ -129,7 +137,7 @@ def _roll(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     new_left = replace(left, duration=left.duration + delta)
     new_right = replace(
         right, start=right.start + delta, source_in=right.source_in + delta,
-        duration=right.duration - delta,
+        duration=right.duration - delta, effects=shift_effects(right.effects, delta),
     )  # fmt: skip
     others = tuple(c for c in track.clips if c.id not in (left.id, right.id))
     return tl.replace_track(with_clips(track, (*others, new_left, new_right)))
@@ -166,7 +174,101 @@ def _add_marker(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     return replace(tl, markers=(*tl.markers, Marker(_fresh(tl, a), frame, label)))
 
 
+def _set_effects(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    raw = a.get("effects")
+    if not isinstance(raw, list) or len(raw) > 20:
+        raise EditError("effects debe ser una lista de hasta 20 efectos")
+    try:
+        effects = tuple(parse_effect(e) for e in raw)
+    except EffectError as exc:
+        raise EditError(str(exc)) from exc
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, replace(clip, effects=effects))))
+
+
+def _number_arg(a: Mapping[str, Any], key: str, low: float, high: float) -> float:
+    value = a.get(key)
+    if isinstance(value, bool) or not isinstance(value, int | float) or not low <= value <= high:
+        raise EditError(f"{key!r} debe ser un número entre {low} y {high}")
+    return float(value)
+
+
+def _set_gain(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    gain = _number_arg(a, "gain_db", -60.0, 24.0)
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, replace(clip, gain_db=gain))))
+
+
+def _set_track_audio(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track = tl.track(_str(a, "track_id"))
+    if set(a) - {"track_id", "volume_db", "muted", "duck_under"}:
+        raise EditError("argumentos desconocidos en set_track_audio")
+    new = track
+    if "volume_db" in a:
+        new = replace(new, volume_db=_number_arg(a, "volume_db", -60.0, 24.0))
+    if "muted" in a:
+        if not isinstance(a["muted"], bool):
+            raise EditError("muted debe ser booleano")
+        new = replace(new, muted=a["muted"])
+    if "duck_under" in a:
+        key = a["duck_under"]
+        if key is not None:
+            key_track = tl.track(key if isinstance(key, str) else "")
+            if key_track.id == track.id or key_track.kind != "audio" or track.kind != "audio":
+                raise EditError("duck_under debe ser otra pista de audio")
+            if key_track.duck_under == track.id:
+                raise EditError("las pistas no pueden atenuarse entre sí")
+        new = replace(new, duck_under=key)
+    return tl.replace_track(new)
+
+
+def _add_caption(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    text = a.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 500:
+        raise EditError("text debe ser un texto de 1 a 500 caracteres")
+    style = a.get("style", "subtitle")
+    if style not in ("subtitle", "title", "lower_third"):
+        raise EditError("style debe ser subtitle, title o lower_third")
+    caption = Caption(_fresh(tl, a), _int(a, "start"), _int(a, "duration"), text, str(style))
+    if caption.start < 0 or caption.duration < 1:
+        raise EditError("inicio o duración de subtítulo inválidos")
+    return replace(tl, captions=(*tl.captions, caption))
+
+
+def _remove_caption(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    cid = _str(a, "caption_id")
+    if all(c.id != cid for c in tl.captions):
+        raise EditError(f"el subtítulo {cid!r} no existe")
+    return replace(tl, captions=tuple(c for c in tl.captions if c.id != cid))
+
+
+def _import_captions(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    text, prefix = a.get("text"), _str(a, "prefix")
+    if not isinstance(text, str) or len(text) > 2_000_000:
+        raise EditError("text debe ser el contenido del archivo SRT/VTT")
+    try:
+        raws = parse_captions(text, tl.fps)
+    except CaptionError as exc:
+        raise EditError(str(exc)) from exc
+    existing = tl.all_ids()
+    items = []
+    for n, raw in enumerate(raws, 1):
+        cid = f"{prefix}-{n}"
+        if cid in existing:
+            raise EditError(f"el identificador {cid!r} ya existe")
+        items.append(Caption(cid, raw.start, raw.duration, raw.text, "subtitle"))
+    return replace(tl, captions=(*tl.captions, *items))
+
+
 HANDLERS: Mapping[str, Handler] = {
+    "set_clip_effects": _set_effects,
+    "set_clip_gain": _set_gain,
+    "set_track_audio": _set_track_audio,
+    "add_caption": _add_caption,
+    "remove_caption": _remove_caption,
+    "import_captions": _import_captions,
     "add_track": _add_track,
     "insert_clip": _insert_clip,
     "split_clip": _split,

@@ -4,16 +4,17 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess  # nosec B404 - solo ffmpeg/ffprobe con argumentos fijos
 import tempfile
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from aidivid.media.tools import find_tool
 from aidivid.render.errors import RenderError
-from aidivid.render.plan import RenderPlan
+from aidivid.render.plan import ASS_PLACEHOLDER, RenderPlan, quote_path
 from aidivid.render.profiles import Profile, available_encoders, candidate_encoders, ffmpeg_major
 
 Progress = Callable[[float], None]
@@ -101,6 +102,54 @@ def _run_one(
     return code, "".join(errors).strip()
 
 
+LUFS_MIN, LUFS_MAX = -70.0, -5.0
+_MEASURE_KEYS = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+
+
+def measure_loudness(
+    plan: RenderPlan, script: Path, target: float, ffmpeg: str, cancel: threading.Event
+) -> dict[str, str]:
+    """Primera pasada de `loudnorm`: mide la mezcla (solo audio) sin escribir ningún archivo."""
+    script.write_text(
+        f"{plan.audio_filtergraph};\n[{plan.audio_label}]"
+        f"loudnorm=I={target}:TP=-1.5:LRA=11:print_format=json[m]",
+        encoding="utf-8",
+    )
+    args = [ffmpeg, "-hide_banner", "-nostdin", "-v", "info", "-nostats"]
+    for item in plan.inputs:
+        if item.is_image:
+            continue
+        args += ["-protocol_whitelist", "file", "-i", item.path]
+    modern = ffmpeg_major(ffmpeg) == 0 or ffmpeg_major(ffmpeg) >= 7
+    args += ["-/filter_complex" if modern else "-filter_complex_script", str(script)]
+    args += ["-map", "[m]", "-t", f"{plan.duration_s:.6f}", "-f", "null", "-"]
+    done = subprocess.run(  # noqa: S603  # nosec B603 - lista fija, sin shell
+        args, capture_output=True, text=True, timeout=3600, check=False, stdin=subprocess.DEVNULL
+    )
+    if cancel.is_set():
+        raise ExportCancelledError("exportación cancelada")
+    match = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", done.stderr)
+    if done.returncode != 0 or match is None:
+        raise RenderError("no se pudo medir la sonoridad")
+    data = json.loads(match.group(0))
+    if not all(k in data for k in _MEASURE_KEYS):
+        raise RenderError("medición de sonoridad incompleta")
+    if str(data["input_i"]) in ("-inf", "inf"):
+        raise RenderError("la mezcla es silenciosa; no se puede normalizar la sonoridad")
+    return {k: str(data[k]) for k in _MEASURE_KEYS}
+
+
+def with_loudnorm(plan: RenderPlan, target: float, measured: dict[str, str]) -> RenderPlan:
+    """Segunda pasada: normalización lineal con los valores medidos."""
+    node = (
+        f"[{plan.audio_label}]loudnorm=I={target}:TP=-1.5:LRA=11:"
+        f"measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+        f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:"
+        f"offset={measured['target_offset']}:linear=true,aresample={plan.sample_rate}[outn]"
+    )
+    return replace(plan, filtergraph=f"{plan.filtergraph};\n{node}", audio_label="outn")
+
+
 def probe_output(path: Path) -> tuple[float, str, str | None]:
     done = subprocess.run(  # noqa: S603  # nosec B603 - lista fija, sin shell
         [find_tool("ffprobe"), "-v", "error", "-print_format", "json", "-show_format",
@@ -126,6 +175,7 @@ def export(
     on_progress: Progress = lambda _p: None,
     cancel: threading.Event | None = None,
     ffmpeg: str | None = None,
+    loudness_lufs: float | None = None,
 ) -> ExportResult:
     """Exporta con el primer codificador que funcione; verifica duración con ffprobe."""
     cancel = cancel or threading.Event()
@@ -140,7 +190,17 @@ def export(
     failures: list[str] = []
     with tempfile.TemporaryDirectory(prefix="aidivid-render-") as tmp:
         script = Path(tmp) / "graph.txt"
-        script.write_text(plan.filtergraph, encoding="utf-8")
+        if loudness_lufs is not None:
+            if not LUFS_MIN <= loudness_lufs <= LUFS_MAX:
+                raise RenderError(f"loudness_lufs debe estar entre {LUFS_MIN} y {LUFS_MAX}")
+            measured = measure_loudness(plan, script, loudness_lufs, exe, cancel)
+            plan = with_loudnorm(plan, loudness_lufs, measured)
+        graph = plan.filtergraph
+        if plan.ass_content is not None:
+            ass_file = Path(tmp) / "captions.ass"
+            ass_file.write_text(plan.ass_content, encoding="utf-8")
+            graph = graph.replace(ASS_PLACEHOLDER, quote_path(ass_file))
+        script.write_text(graph, encoding="utf-8")
         for encoder in candidates:
             args = build_args(
                 plan, profile, encoder, script, part, exe,

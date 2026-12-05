@@ -107,6 +107,23 @@ paths:
               schema: { $ref: "#/components/schemas/Media" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Invalid" }
+  /v1/luts:
+    post:
+      operationId: importLut
+      summary: Importa una LUT 3D .cube (se valida y se copia a la carpeta del proyecto)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportMedia" }
+      responses:
+        "201":
+          description: LUT importada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Lut" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /v1/media/{media_id}/thumbnail:
     get:
       operationId: getThumbnail
@@ -402,6 +419,11 @@ components:
         height: { type: integer }
         video_codec: { type: string }
         audio_codec: { type: string }
+    Lut:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
     FrameRate:
       type: object
       required: [num, den]
@@ -418,6 +440,25 @@ components:
         start: { type: integer, minimum: 0 }
         source_in: { type: integer, minimum: 0 }
         duration: { type: integer, minimum: 1 }
+        gain_db: { type: number, default: 0 }
+        effects:
+          type: array
+          items: { $ref: "#/components/schemas/Effect" }
+    Effect:
+      type: object
+      required: [type, params]
+      properties:
+        type: { type: string }
+        params: { type: object, additionalProperties: true }
+    Caption:
+      type: object
+      required: [id, start, duration, text, style]
+      properties:
+        id: { type: string }
+        start: { type: integer, minimum: 0 }
+        duration: { type: integer, minimum: 1 }
+        text: { type: string }
+        style: { type: string }
     Track:
       type: object
       required: [id, kind, clips]
@@ -427,6 +468,9 @@ components:
         clips:
           type: array
           items: { $ref: "#/components/schemas/Clip" }
+        volume_db: { type: number, default: 0 }
+        muted: { type: boolean, default: false }
+        duck_under: { type: [string, "null"] }
     Marker:
       type: object
       required: [id, frame, label]
@@ -446,6 +490,9 @@ components:
         markers:
           type: array
           items: { $ref: "#/components/schemas/Marker" }
+        captions:
+          type: array
+          items: { $ref: "#/components/schemas/Caption" }
         can_undo: { type: boolean }
         can_redo: { type: boolean }
     Command:
@@ -454,7 +501,8 @@ components:
       required: [op]
       description: |
         `op` ∈ add_track, insert_clip, split_clip, move_clip, trim_clip, slip_clip, roll_edit,
-        delete_clip, duplicate_clip, add_marker. Los argumentos se validan estrictamente.
+        delete_clip, duplicate_clip, add_marker, set_clip_effects, set_clip_gain, set_track_audio,
+        add_caption, remove_caption, import_captions. Los argumentos se validan estrictamente.
       properties:
         op: { type: string }
         args: { type: object, additionalProperties: true }
@@ -485,6 +533,11 @@ components:
         profile: { type: string }
         output: { type: string, minLength: 1, description: Ruta absoluta del archivo de salida }
         overwrite: { type: boolean, default: false }
+        loudness_lufs:
+          type: [number, "null"]
+          minimum: -70
+          maximum: -5
+          description: Sonoridad integrada objetivo (dos pasadas, loudnorm lineal)
     Export:
       type: object
       required: [id, profile, status, progress]

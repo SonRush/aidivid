@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from aidivid.color.cube import NAME_RE, LutError, validate_cube
 from aidivid.core.commands import Command, CommandStack, command_from_dict
 from aidivid.core.errors import AIDividError, ProjectError
 from aidivid.core.project import MediaRef, Project
@@ -190,6 +191,24 @@ class ProjectService:
             log_event("media.imported", media_id=ref.id, kind=ref.kind)
             return ref
 
+    def import_lut(self, path: str) -> str:
+        """Copia una LUT `.cube` validada a la carpeta `luts/` del proyecto; devuelve su nombre."""
+        source = Path(path)
+        if not source.is_file() or not NAME_RE.match(source.name):
+            raise ApiError(422, "LUT no válida", "Se espera un archivo .cube con nombre simple")
+        try:
+            data = source.read_bytes()
+            validate_cube(data)
+        except (OSError, LutError) as exc:
+            raise ApiError(422, "LUT no válida", str(exc)) from exc
+        with self._lock:
+            folder = self._require()[0]
+            target = folder / "luts"
+            target.mkdir(exist_ok=True)
+            (target / source.name).write_bytes(data)
+        log_event("lut.imported")
+        return source.name
+
     def media(self, media_id: str) -> MediaRef:
         with self._lock:
             found = self._require()[1].find_media(media_id)
@@ -217,6 +236,11 @@ class ProjectService:
             _, project = self._require()
             media = {m.id: m for m in project.media}
             try:
-                return build_plan(self._stack.timeline, replace(project.settings), media)
+                return build_plan(
+                    self._stack.timeline,
+                    replace(project.settings),
+                    media,
+                    assets_dir=self._require()[0] / "luts",
+                )
             except AIDividError as exc:
                 raise ApiError(422, "No se puede exportar", str(exc)) from exc

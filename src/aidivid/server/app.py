@@ -24,6 +24,7 @@ from aidivid.server.models import (
     ExportOut,
     Health,
     ImportMedia,
+    LutOut,
     MediaOut,
     OpenProject,
     ProfileOut,
@@ -154,6 +155,10 @@ def create_app(token: str, ui_dir: Path | None = None) -> FastAPI:
     def import_media(body: ImportMedia, _: Authed) -> MediaOut:
         return _media_out(service.import_media(body.path))
 
+    @app.post("/v1/luts", operation_id="importLut", status_code=201)
+    def import_lut(body: ImportMedia, _: Authed) -> LutOut:
+        return LutOut(name=service.import_lut(body.path))
+
     @app.get("/v1/media/{media_id}/thumbnail", operation_id="getThumbnail")
     def get_thumbnail(media_id: str, _: AuthedMedia) -> FileResponse:
         return FileResponse(service.thumbnail(media_id), media_type="image/jpeg")
@@ -218,7 +223,9 @@ def create_app(token: str, ui_dir: Path | None = None) -> FastAPI:
         if profile is None:
             raise ApiError(422, "Perfil desconocido", body.profile)
         output = _check_output(body, profile.extension)
-        return _export_out(exports.submit(service.render_plan(), profile, output))
+        return _export_out(
+            exports.submit(service.render_plan(), profile, output, body.loudness_lufs)
+        )
 
     @app.get("/v1/exports", operation_id="listExports")
     def list_exports(_: Authed) -> list[ExportOut]:

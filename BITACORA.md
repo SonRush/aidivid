@@ -27,3 +27,13 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** Spike (a): sincronía A/V del preview en el navegador; el e2e solo comprueba que `<video>` reproduce y reporta duración.
 - **[PENDIENTE]** Accesibilidad: foco visible, roles ARIA y atajos básicos añadidos; falta auditoría `axe` (Fase 9).
 - **[BLOQUEO resuelto]** La línea de comandos de Windows (32 k) rompía con muchos clips: se resolvió con `-filter_complex_script` y el tope de clips.
+
+### Fase 4 — Color, audio, efectos y gráficos (completada con reservas)
+- **Hecho:** efectos con esquema y rangos (`brightness_contrast`, `saturation`, `blur`, `fade_in`, `fade_out`, `lut`); fotogramas clave con interpolación lineal y Bézier cúbica (muestreada en 12 tramos a expresiones de ffmpeg); ganancia por clip; volumen, silencio y *ducking* (`sidechaincompress`) por pista; normalización de sonoridad en dos pasadas (`loudnorm` lineal, ±0,5 LU verificado con `ebur128`); subtítulos/títulos (SRT, VTT, estilos subtitle/title/lower_third) grabados vía ASS; LUT `.cube` validada e importada a `luts/` del proyecto; todo persistido en OTIO y registrado en el diario; contrato OpenAPI y tipos de la UI regenerados.
+- **[DECISIÓN]** Los efectos se editan solo por comandos (`set_clip_effects`, `set_clip_gain`, `set_track_audio`, `add_caption`, `import_captions`…), así que son deshacibles y los usará igual el futuro MCP. Dividir un clip quita el fundido de salida de la primera mitad y el de entrada de la segunda.
+- **[DECISIÓN]** Un *duck_under* solo puede apuntar a otra pista de audio y no se admiten ciclos. Las pistas silenciadas no aportan audio al mezclador (bug encontrado por la prueba de *ducking*).
+- **[PENDIENTE]** Transiciones: solo hay fundido (a/desde negro). Falta fundido cruzado por solape y transiciones con `xfade`.
+- **[PENDIENTE]** F-08 (rampas de velocidad, *Should*) y F-10 (osciloscopios, *Should*) no se implementaron.
+- **[PENDIENTE]** UI: no hay controles para efectos, fotogramas clave, LUT, audio ni subtítulos; todo es accesible por la API de comandos. Falta el editor de curvas.
+- **[PENDIENTE]** Fuentes de subtítulos: se usa «Arial» y, si falta, lo que resuelva libass/fontconfig; no se incluyen fuentes (evita binarios y problemas de licencia).
+- **[PENDIENTE]** La prueba SSIM contra referencia externa para LUT se sustituyó por diferencia de píxeles (identidad ≈ base; inversa ≫ base).

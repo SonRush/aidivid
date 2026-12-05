@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Añadido
+- Fase 4: efectos de clip validados (brillo/contraste, saturación, desenfoque, fundidos, LUT `.cube`), fotogramas clave con interpolación lineal o Bézier, ganancia por clip, volumen/silencio/*ducking* por pista, normalización de sonoridad en dos pasadas (`loudness_lufs`), subtítulos y títulos (SRT/VTT, estilos) grabados con ASS, endpoint `POST /v1/luts`.
 - Fase 2: `aidivid run` (servidor FastAPI en 127.0.0.1 con token efímero, Host/Origin estrictos y cookie de sesión solo para lectura de medios), importación con `ffprobe`, miniaturas, flujo con *range requests*, proyecto v1 con validación por esquema y migraciones, registro JSON rotativo, UI mínima (React) con cliente tipado generado del OpenAPI y prueba e2e con Playwright.
 - Fase 0: repositorio, gobernanza, licencia Apache-2.0 (REUSE), requisitos, modelo de amenazas, ADRs, configuración de calidad y CI.
 - Comando `aidivid doctor` (diagnóstico local sin red) y lanzadores `aidivid.ps1` / `aidivid.sh`.

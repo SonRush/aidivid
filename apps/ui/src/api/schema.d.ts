@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/luts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importa una LUT 3D .cube (se valida y se copia a la carpeta del proyecto) */
+        post: operations["importLut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{media_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -345,6 +362,9 @@ export interface components {
             video_codec?: string;
             audio_codec?: string;
         };
+        Lut: {
+            name: string;
+        };
         FrameRate: {
             num: number;
             den: number;
@@ -356,12 +376,33 @@ export interface components {
             start: number;
             source_in: number;
             duration: number;
+            /** @default 0 */
+            gain_db: number;
+            effects?: components["schemas"]["Effect"][];
+        };
+        Effect: {
+            type: string;
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        Caption: {
+            id: string;
+            start: number;
+            duration: number;
+            text: string;
+            style: string;
         };
         Track: {
             id: string;
             /** @enum {unknown} */
             kind: "video" | "audio";
             clips: components["schemas"]["Clip"][];
+            /** @default 0 */
+            volume_db: number;
+            /** @default false */
+            muted: boolean;
+            duck_under?: string | null;
         };
         Marker: {
             id: string;
@@ -373,12 +414,14 @@ export interface components {
             duration: number;
             tracks: components["schemas"]["Track"][];
             markers: components["schemas"]["Marker"][];
+            captions?: components["schemas"]["Caption"][];
             can_undo: boolean;
             can_redo: boolean;
         };
         /**
          * @description `op` ∈ add_track, insert_clip, split_clip, move_clip, trim_clip, slip_clip, roll_edit,
-         *     delete_clip, duplicate_clip, add_marker. Los argumentos se validan estrictamente.
+         *     delete_clip, duplicate_clip, add_marker, set_clip_effects, set_clip_gain, set_track_audio,
+         *     add_caption, remove_caption, import_captions. Los argumentos se validan estrictamente.
          */
         Command: {
             op: string;
@@ -402,6 +445,8 @@ export interface components {
             output: string;
             /** @default false */
             overwrite: boolean;
+            /** @description Sonoridad integrada objetivo (dos pasadas, loudnorm lineal) */
+            loudness_lufs?: number | null;
         };
         Export: {
             /** Format: uuid */
@@ -614,6 +659,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Media"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    importLut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportMedia"];
+            };
+        };
+        responses: {
+            /** @description LUT importada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lut"];
                 };
             };
             401: components["responses"]["Unauthorized"];

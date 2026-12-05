@@ -29,6 +29,10 @@ class ImportMedia(_Strict):
     path: str = Field(min_length=1)
 
 
+class LutOut(_Strict):
+    name: str
+
+
 class ProjectOut(_Strict):
     id: str
     name: str
@@ -52,18 +56,28 @@ class FrameRate(_Strict):
     den: int
 
 
+class EffectOut(_Strict):
+    type: str
+    params: dict[str, Any]
+
+
 class ClipOut(_Strict):
     id: str
     media_id: str
     start: int
     source_in: int
     duration: int
+    gain_db: float = 0.0
+    effects: list[EffectOut] = Field(default_factory=list)
 
 
 class TrackOut(_Strict):
     id: str
     kind: Literal["video", "audio"]
     clips: list[ClipOut]
+    volume_db: float = 0.0
+    muted: bool = False
+    duck_under: str | None = None
 
 
 class MarkerOut(_Strict):
@@ -72,11 +86,20 @@ class MarkerOut(_Strict):
     label: str
 
 
+class CaptionOut(_Strict):
+    id: str
+    start: int
+    duration: int
+    text: str
+    style: str
+
+
 class TimelineOut(_Strict):
     fps: FrameRate
     duration: int
     tracks: list[TrackOut]
     markers: list[MarkerOut]
+    captions: list[CaptionOut] = Field(default_factory=list)
     can_undo: bool
     can_redo: bool
 
@@ -102,6 +125,7 @@ class CreateExport(_Strict):
     profile: str
     output: str = Field(min_length=1)
     overwrite: bool = False
+    loudness_lufs: float | None = Field(default=None, ge=-70, le=-5)
 
 
 class ExportOut(_Strict):

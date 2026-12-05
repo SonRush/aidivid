@@ -17,10 +17,10 @@ F-02,Must,docs/project-format.md,tests/unit/test_core_project.py; apps/ui/e2e/fl
 F-03,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/unit/test_timeline_commands.py (incluye propiedad Hypothesis),verified
 F-04,Must,docs/acceptance-criteria.md#f-04,tests/render/test_render.py (sincronia A/V exportada); preview en navegador pendiente (spike a),partial
 F-06,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/render/test_render.py; tests/integration/test_editing_api.py::test_export_end_to_end,verified
-F-07,Must,docs/acceptance-criteria.md#f-07,tests/unit/render + imagen (Fase 4),pending
-F-09,Must,docs/acceptance-criteria.md#f-09,tests/unit/color (Fase 4),pending
-F-11,Must,docs/acceptance-criteria.md#f-11,tests/integration/audio (Fase 4),pending
-F-12,Must,docs/acceptance-criteria.md#f-12,tests/integration/render (Fase 4),pending
+F-07,Must,docs/acceptance-criteria.md#f-07,tests/unit/test_phase4_core.py + tests/render/test_phase4_render.py::test_fades_and_animated_blur_render,verified
+F-09,Must,docs/acceptance-criteria.md#f-09,tests/render/test_phase4_render.py::test_lut_identity_is_neutral_and_inverse_is_not,verified
+F-11,Must,docs/acceptance-criteria.md#f-11,tests/render/test_phase4_render.py::test_loudness_normalization_hits_target + test_ducking_lowers_music_under_voice,verified
+F-12,Must,docs/acceptance-criteria.md#f-12,tests/render/test_phase4_render.py::test_burned_captions_change_pixels_only_inside_their_window,verified
 F-13,Must,docs/acceptance-criteria.md#f-13,tests/ai/eval (Fase 5),pending
 F-14,Must,docs/acceptance-criteria.md#f-14,tests/ai (Fase 5),pending
 F-15,Must,docs/acceptance-criteria.md#f-15,tests/ai + e2e (Fase 5),pending

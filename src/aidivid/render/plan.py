@@ -9,10 +9,19 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from pathlib import Path
 
+from aidivid.core.effects import Animated, Effect
 from aidivid.core.project import MediaRef, Settings
-from aidivid.core.timeline import Clip, Timeline
+from aidivid.core.timeline import Clip, Timeline, Track
+from aidivid.render.ass import build_ass
 from aidivid.render.errors import RenderError
+from aidivid.render.expr import expression
+
+# Una entrada de ffmpeg por clip; más allá se disparan la línea de comandos y la memoria.
+MAX_INPUTS = 100
+ASS_PLACEHOLDER = "@@ASS@@"
+DUCK = "threshold=0.03:ratio=8:attack=20:release=300:makeup=1"
 
 
 @dataclass(frozen=True)
@@ -26,6 +35,7 @@ class PlanInput:
 class RenderPlan:
     inputs: tuple[PlanInput, ...]
     filtergraph: str
+    audio_filtergraph: str  # solo la parte de audio (medición de sonoridad)
     video_label: str
     audio_label: str
     duration_frames: int
@@ -33,15 +43,16 @@ class RenderPlan:
     width: int
     height: int
     sample_rate: int
+    ass_content: str | None = None
 
     @property
     def duration_s(self) -> float:
         return self.duration_frames * self.fps[1] / self.fps[0]
 
 
-MAX_INPUTS = (
-    100  # una entrada de ffmpeg por clip; más allá, la línea de comandos y la memoria se disparan
-)
+def _frames(effect: Effect) -> int:
+    value = effect.params["frames"]
+    return int(value) if isinstance(value, int | float) else 0
 
 
 def _sec(frames: int, fps: tuple[int, int]) -> str:
@@ -49,7 +60,54 @@ def _sec(frames: int, fps: tuple[int, int]) -> str:
     return f"{float(Fraction(frames * fps[1], fps[0])):.6f}"
 
 
-def _video_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int], image: bool) -> str:
+def quote_path(path: Path) -> str:
+    """Ruta como valor de opción de filtro (comillas simples y `:` escapado)."""
+    return "'" + path.as_posix().replace(":", "\\:").replace("'", "") + "'"
+
+
+def _color_effect(effect: Effect, fps: tuple[int, int]) -> str | None:
+    p = effect.params
+    if effect.type == "brightness_contrast":
+        b, c = expression(p["brightness"], fps), expression(p["contrast"], fps)
+        animated = isinstance(p["brightness"], Animated) or isinstance(p["contrast"], Animated)
+        return f"eq=brightness='{b}':contrast='{c}'" + (":eval=frame" if animated else "")
+    if effect.type == "saturation":
+        animated = isinstance(p["amount"], Animated)
+        return f"eq=saturation='{expression(p['amount'], fps)}'" + (
+            ":eval=frame" if animated else ""
+        )
+    if effect.type == "blur":
+        sigma = p["sigma"]
+        assert not isinstance(sigma, Animated)  # noqa: S101 - el esquema no permite animar blur
+        return f"gblur=sigma={sigma:.3f}" if sigma > 0 else None
+    return None
+
+
+def _video_effects(clip: Clip, fps: tuple[int, int], assets_dir: Path | None) -> list[str]:
+    filters: list[str] = []
+    for effect in clip.effects:
+        color = _color_effect(effect, fps)
+        if color:
+            filters.append(color)
+        elif effect.type == "lut":
+            if assets_dir is None:
+                raise RenderError("el clip usa una LUT pero el proyecto no tiene carpeta de LUTs")
+            lut = assets_dir / str(effect.params["file"])
+            if not lut.is_file():
+                raise RenderError(f"falta la LUT {effect.params['file']!r}")
+            filters.append(f"lut3d=file={quote_path(lut)}")
+        elif effect.type == "fade_in":
+            filters.append(f"fade=t=in:st=0:d={_sec(_frames(effect), fps)}")
+        elif effect.type == "fade_out":
+            frames = _frames(effect)
+            start = max(clip.duration - frames, 0)
+            filters.append(f"fade=t=out:st={_sec(start, fps)}:d={_sec(frames, fps)}")
+    return filters
+
+
+def _video_chain(
+    index: int, clip: Clip, s: Settings, fps: tuple[int, int], image: bool, assets_dir: Path | None
+) -> str:
     num, den = fps
     w, h = s.resolution
     trim = (
@@ -57,10 +115,11 @@ def _video_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int], imag
         if image
         else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + clip.duration},"
     )
+    effects = "".join(f"{f}," for f in _video_effects(clip, fps, assets_dir))
     return (
         f"[{index}:v:0]fps={num}/{den},{trim}setpts=PTS-STARTPTS,"
         f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
-        f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,"
+        f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,{effects}"
         f"setpts=PTS+{_sec(clip.start, fps)}/TB[v{index}]"
     )
 
@@ -69,14 +128,70 @@ def _audio_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int]) -> s
     start = _sec(clip.source_in, fps)
     dur = _sec(clip.duration, fps)
     delay = round(Fraction(clip.start * fps[1], fps[0]) * s.audio_sample_rate)
+    extra = ""
+    if clip.gain_db:
+        extra += f"volume={clip.gain_db:.3f}dB,"
+    for effect in clip.effects:
+        if effect.type == "fade_in":
+            extra += f"afade=t=in:st=0:d={_sec(_frames(effect), fps)},"
+        elif effect.type == "fade_out":
+            frames = _frames(effect)
+            extra += (
+                f"afade=t=out:st={_sec(max(clip.duration - frames, 0), fps)}:d={_sec(frames, fps)},"
+            )
     return (
         f"[{index}:a:0]atrim=start={start}:duration={dur},asetpts=PTS-STARTPTS,"
         f"aresample={s.audio_sample_rate},aformat=sample_fmts=fltp:channel_layouts=stereo,"
-        f"adelay=delays={delay}S:all=1[a{index}]"
+        f"{extra}adelay=delays={delay}S:all=1[a{index}]"
     )
 
 
-def build_plan(timeline: Timeline, settings: Settings, media: Mapping[str, MediaRef]) -> RenderPlan:
+def _mix_audio(
+    timeline: Timeline, groups: dict[str, list[int]], total: int, s: Settings, fps: tuple[int, int]
+) -> tuple[list[str], str]:
+    """Submezcla por pista, volumen, silencio, *ducking* y mezcla final."""
+    parts: list[str] = []
+    active: list[Track] = [t for t in timeline.tracks if t.id in groups and not t.muted]
+    keys = {t.duck_under for t in active if t.duck_under}
+    final: list[str] = []
+    for n, track in enumerate(active):
+        ins = "".join(f"[a{i}]" for i in groups[track.id])
+        count = len(groups[track.id])
+        mix = (
+            f"{ins}amix=inputs={count}:normalize=0:duration=longest" if count > 1 else f"{ins}anull"
+        )
+        vol = f",volume={track.volume_db:.3f}dB" if track.volume_db else ""
+        parts.append(f"{mix}{vol}[s{n}]")
+    index = {t.id: n for n, t in enumerate(active)}
+    sub = {n: f"s{n}" for n in range(len(active))}
+    for key in sorted(k for k in keys if k in index):
+        n = index[key]
+        users = [t for t in active if t.duck_under == key]
+        outs = "".join(f"[k{n}_{u}]" for u in range(len(users)))
+        parts.append(f"[s{n}]asplit={1 + len(users)}[m{n}]{outs}")
+        sub[n] = f"m{n}"
+        for u, track in enumerate(users):
+            ti = index[track.id]
+            parts.append(f"[s{ti}][k{n}_{u}]sidechaincompress={DUCK}[d{ti}]")
+            sub[ti] = f"d{ti}"
+    final = [f"[{sub[n]}]" for n in range(len(active))]
+    parts.append(
+        f"anullsrc=r={s.audio_sample_rate}:cl=stereo,atrim=duration={_sec(total, fps)},"
+        "aformat=sample_fmts=fltp[abase]"
+    )
+    parts.append(
+        f"[abase]{''.join(final)}amix=inputs={1 + len(final)}:normalize=0:duration=first[outa]"
+    )
+    return parts, "outa"
+
+
+def build_plan(
+    timeline: Timeline,
+    settings: Settings,
+    media: Mapping[str, MediaRef],
+    *,
+    assets_dir: Path | None = None,
+) -> RenderPlan:
     """Construye el plan de render; lanza `RenderError` si no hay nada que renderizar."""
     total = timeline.duration
     if total < 1:
@@ -84,9 +199,10 @@ def build_plan(timeline: Timeline, settings: Settings, media: Mapping[str, Media
     fps = timeline.fps
     width, height = settings.resolution
     inputs: list[PlanInput] = []
-    parts: list[str] = []
+    video_parts: list[str] = []
+    audio_parts: list[str] = []
     overlays: list[tuple[int, Clip]] = []
-    audio_indices: list[int] = []
+    groups: dict[str, list[int]] = {}
 
     for track in timeline.tracks:  # el orden de las pistas es el orden de apilado
         for clip in track.sorted_clips():
@@ -96,47 +212,51 @@ def build_plan(timeline: Timeline, settings: Settings, media: Mapping[str, Media
             index = len(inputs)
             if index >= MAX_INPUTS:
                 raise RenderError(
-                    f"hay más de {MAX_INPUTS} clips en una exportación; "
+                    f"se superan {MAX_INPUTS} clips en una exportación; "
                     "divide la edición en secciones"
                 )
             is_image = ref.kind == "image"
             inputs.append(PlanInput(ref.path, is_image, float(_sec(clip.duration, fps))))
             if track.kind == "video" and ref.kind in ("video", "image"):
-                parts.append(_video_chain(index, clip, settings, fps, is_image))
+                video_parts.append(_video_chain(index, clip, settings, fps, is_image, assets_dir))
                 overlays.append((index, clip))
-            if ref.audio_codec and (track.kind == "audio" or ref.kind == "video"):
-                parts.append(_audio_chain(index, clip, settings, fps))
-                audio_indices.append(index)
+            if (
+                not track.muted
+                and ref.audio_codec
+                and (track.kind == "audio" or ref.kind == "video")
+            ):
+                audio_parts.append(_audio_chain(index, clip, settings, fps))
+                groups.setdefault(track.id, []).append(index)
 
     num, den = fps
-    parts.insert(
-        0,
-        f"color=c=black:s={width}x{height}:r={num}/{den}:d={_sec(total, fps)},format=yuv420p[base]",
+    base = (
+        f"color=c=black:s={width}x{height}:r={num}/{den}:d={_sec(total, fps)},format=yuv420p[base]"
     )
+    video_parts.insert(0, base)
     current = "base"
     for n, (index, clip) in enumerate(overlays):
         out = f"o{n}"
         window = f"between(t,{_sec(clip.start, fps)},{_sec(clip.end, fps)})"
-        parts.append(f"[{current}][v{index}]overlay=eof_action=pass:enable='{window}'[{out}]")
+        video_parts.append(f"[{current}][v{index}]overlay=eof_action=pass:enable='{window}'[{out}]")
         current = out
-    video_label = current
+    ass = None
+    if timeline.captions:
+        ass = build_ass(timeline.captions, fps, width, height)
+        video_parts.append(f"[{current}]ass=filename={ASS_PLACEHOLDER}[vcap]")
+        current = "vcap"
 
-    parts.append(
-        f"anullsrc=r={settings.audio_sample_rate}:cl=stereo,atrim=duration={_sec(total, fps)},"
-        f"aformat=sample_fmts=fltp[abase]"
-    )
-    mix_inputs = "".join(["[abase]", *(f"[a{i}]" for i in audio_indices)])
-    parts.append(
-        f"{mix_inputs}amix=inputs={1 + len(audio_indices)}:normalize=0:duration=first[outa]"
-    )
+    mix, audio_label = _mix_audio(timeline, groups, total, settings, fps)
+    audio_parts += mix
     return RenderPlan(
         inputs=tuple(inputs),
-        filtergraph=";\n".join(parts),
-        video_label=video_label,
-        audio_label="outa",
+        filtergraph=";\n".join(video_parts + audio_parts),
+        audio_filtergraph=";\n".join(audio_parts),
+        video_label=current,
+        audio_label=audio_label,
         duration_frames=total,
         fps=fps,
         width=width,
         height=height,
         sample_rate=settings.audio_sample_rate,
+        ass_content=ass,
     )

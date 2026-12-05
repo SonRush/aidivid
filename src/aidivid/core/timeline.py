@@ -7,10 +7,11 @@ desde `source_in` (también en fotogramas del proyecto). Las pistas no admiten s
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import pairwise
 from typing import Literal
 
+from aidivid.core.effects import Effect, effect_to_dict
 from aidivid.core.errors import AIDividError
 
 TrackKind = Literal["video", "audio"]
@@ -27,6 +28,8 @@ class Clip:
     start: int
     source_in: int
     duration: int
+    effects: tuple[Effect, ...] = ()
+    gain_db: float = 0.0
 
     @property
     def end(self) -> int:
@@ -38,6 +41,9 @@ class Track:
     id: str
     kind: TrackKind
     clips: tuple[Clip, ...] = ()
+    volume_db: float = 0.0
+    muted: bool = False
+    duck_under: str | None = None  # id de otra pista cuya señal baja el volumen de esta
 
     def sorted_clips(self) -> tuple[Clip, ...]:
         return tuple(sorted(self.clips, key=lambda c: (c.start, c.id)))
@@ -51,10 +57,26 @@ class Marker:
 
 
 @dataclass(frozen=True)
+class Caption:
+    """Texto sobreimpreso (título o subtítulo) entre `start` y `start + duration`."""
+
+    id: str
+    start: int
+    duration: int
+    text: str
+    style: str = "subtitle"  # subtitle | title | lower_third
+
+    @property
+    def end(self) -> int:
+        return self.start + self.duration
+
+
+@dataclass(frozen=True)
 class Timeline:
     fps: tuple[int, int] = (30, 1)
     tracks: tuple[Track, ...] = ()
     markers: tuple[Marker, ...] = ()
+    captions: tuple[Caption, ...] = field(default=())
 
     # ------------------------------------------------------------------ consultas
     @property
@@ -77,6 +99,7 @@ class Timeline:
 
     def all_ids(self) -> set[str]:
         ids = {t.id for t in self.tracks} | {m.id for m in self.markers}
+        ids |= {c.id for c in self.captions}
         return ids | {c.id for t in self.tracks for c in t.clips}
 
     # --------------------------------------------------------------- construcción
@@ -146,11 +169,20 @@ def timeline_to_dict(timeline: Timeline) -> dict[str, object]:
                         "start": c.start,
                         "source_in": c.source_in,
                         "duration": c.duration,
+                        "gain_db": c.gain_db,
+                        "effects": [effect_to_dict(e) for e in c.effects],
                     }
                     for c in t.sorted_clips()
                 ],
+                "volume_db": t.volume_db,
+                "muted": t.muted,
+                "duck_under": t.duck_under,
             }
             for t in timeline.tracks
         ],
         "markers": [{"id": m.id, "frame": m.frame, "label": m.label} for m in timeline.markers],
+        "captions": [
+            {"id": c.id, "start": c.start, "duration": c.duration, "text": c.text, "style": c.style}
+            for c in sorted(timeline.captions, key=lambda c: (c.start, c.id))
+        ],
     }
