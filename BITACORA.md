@@ -75,3 +75,9 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** Fuzzing continuo (OSS-Fuzz/atheris) y fuzzing de ffmpeg con medios malformados: las pruebas actuales son de propiedades (Hypothesis) sobre analizadores propios.
 - **[PENDIENTE]** Revisión humana de seguridad (pentest de la API local y del lanzador) y revisión cruzada del contrato OpenAPI.
 - **[PENDIENTE]** Traducciones revisadas por un hablante nativo de inglés (las del inglés las escribí yo).
+
+### Fase 10 — Preparación de la publicación (sin publicar)
+- **Hecho:** `.github/workflows/release.yml` (solo con etiqueta `vX.Y.Z`: comprueba versión, pruebas, `git archive`, SBOM CycloneDX, `SHA256SUMS`, publicación) y `docs/release.md` con la lista de comprobación y cómo verificar.
+- **[AUTORIZACIÓN]** No se creó ninguna etiqueta, firma ni publicación en GitHub. Necesitas decidir: tu clave de firma (`git tag -s`), el número de versión (hoy `0.0.1`, estado «Planning»), y si quieres publicar ya.
+- **[PENDIENTE]** El flujo de release nunca se ejecutó (solo se dispara con etiqueta); probarlo con una etiqueta de prueba en un fork. Sin atestación de procedencia (acción de terceros sin fijar por SHA verificado).
+- **[PENDIENTE]** Prueba en máquina virtual limpia del lanzador y revisión humana de seguridad antes de la 0.1.0.

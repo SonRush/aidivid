@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Añadido
+- Fase 10: flujo de release por etiqueta (fuente, SBOM, SHA256SUMS) y guía `docs/release.md`; sin publicar nada.
 - Fase 9: UI bilingüe (ES/EN) con panel de herramientas (QC, exportar EDL/FCPXML/OTIO, propuesta de silencios con revisión), auditoría de accesibilidad `axe` en e2e, fuzzing de todos los analizadores de entrada, documentación Diátaxis y modelo de amenazas actualizado.
 - Fase 8: EDL CMX3600 y FCPXML 1.10 (ida y vuelta sin perder cortes ni pistas, importación como propuesta revisable), servidor MCP por stdio (`aidivid mcp`), control de calidad previo a exportar (`/v1/qc`).
 - Fases 6-7: efecto `reframe` (9:16) con recorrido suavizado, sincronía multicámara por correlación de audio (`/v1/multicam/sync-proposals`), grabación de pantalla/micrófono a `.mkv` recuperable (`/v1/captures`), recuperación de grabaciones cortadas y constructor de comando RTMP con claves redactadas.

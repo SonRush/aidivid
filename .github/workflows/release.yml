@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 AIDivid contributors
+# SPDX-License-Identifier: Apache-2.0
+# Solo se ejecuta al empujar una etiqueta vX.Y.Z (la crea una persona, ver docs/release.md).
+# Publica código fuente + SBOM + SHA256SUMS. No hay ejecutables: AIDivid se ejecuta desde el código.
+name: Release
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - run: uv sync --frozen
+      - name: Comprobar que la etiqueta coincide con la versión del paquete
+        run: |
+          version=$(uv run python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "v${version}" = "${GITHUB_REF_NAME}"
+      - name: Pruebas
+        run: uv run pytest -q
+      - name: Artefactos reproducibles
+        run: |
+          mkdir dist-release
+          git archive --format=tar.gz --prefix="aidivid-${GITHUB_REF_NAME}/" -o "dist-release/aidivid-${GITHUB_REF_NAME}.tar.gz" HEAD
+          uv run cyclonedx-py environment -o dist-release/sbom.cdx.json --of JSON
+          cd dist-release && sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release
+          path: dist-release/*
+      - name: Crear la publicación
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${GITHUB_REF_NAME}" dist-release/* --verify-tag --title "${GITHUB_REF_NAME}" --notes-file CHANGELOG.md
