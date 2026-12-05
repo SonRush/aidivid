@@ -47,3 +47,16 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** Copiloto con un LLM real (Ollama/llama.cpp): solo hay el protocolo y pruebas con un LLM guionizado. El corte de silencios opera clip a clip; los clips enlazados en otras pistas no se recortan solos.
 - **[PENDIENTE]** Detección de dispositivo solo distingue CUDA/CPU (sin DirectML/ROCm). `doctor` aún no informa del estado de la IA.
 - **[PENDIENTE]** Job de CI «IA» con evaluación de regresión (necesita modelos descargados).
+
+### Fase 6 — IA avanzada de audio y vídeo (solo la parte posible sin modelos)
+- **Hecho:** F-21 reencuadre: efecto `reframe` (recorte de relación fija con centro animable, antes de escalar), suavizado con zona muerta, reducción a ≤ 60 fotogramas clave con Bézier, medición de cobertura (≥ 95 % con un recorrido sintético) y render real verificado.
+- **[BLOQUEO]** F-17 (búsqueda visual), F-18 (voz sintética/clonación/doblaje), F-19 (quitar fondo), F-20 (stems) y F-22 (B-roll) necesitan modelos (CLIP/embeddings, TTS, segmentación, separación de fuentes) que **no se descargaron**. Marcadas `blocked` en `docs/traceability.csv`.
+- **[AUTORIZACIÓN]** Elegir y descargar esos modelos (tamaño y licencia a revisar uno por uno; los de uso no comercial o RAIL requieren ADR y aviso). F-18 además exige un aviso de consentimiento obligatorio antes de clonar una voz: no se implementó nada de clonación.
+- **[PENDIENTE]** Detector real de rostros/sujeto para `reframe` (hoy solo existe el protocolo `SubjectDetector`) y *shorts* automáticos (necesita transcripción + LLM).
+
+### Fase 7 — Producción en vivo y multicámara
+- **Hecho:** F-23 sincronía por correlación cruzada (FFT, 8 kHz): desfase estimado dentro de ±1 fotograma en medios sintéticos y reales de prueba; propuesta `move_clip` revisable (`/v1/multicam/sync-proposals`). F-24 grabación con ffmpeg `gdigrab` (+ `dshow` para micrófono) a Matroska con vaciado continuo y un fotograma clave por segundo; `recover` re-empaqueta una grabación cortada; `/v1/captures` (una a la vez, importa el archivo al detener); prueba de política contra *hooks* globales de teclado/ratón. F-25 constructor de comando RTMP (rtmp/rtmps, claves redactadas con `redact`, nada se guarda).
+- **[DECISIÓN]** NumPy pasa a dependencia (BSD-3, ver `docs/license-audit.md`) para la FFT.
+- **[PENDIENTE]** La captura real de pantalla (`gdigrab`) **no se ejecutó en esta sesión** (las pruebas usan una fuente `lavfi`): probar a mano en Windows con `POST /v1/captures`. Tampoco hay UI de grabación, ni listado de dispositivos `dshow` en la API (solo el *parser*).
+- **[AUTORIZACIÓN]** F-25: no hay endpoint que emita a una URL ni se probó contra un servidor RTMP; transmitir envía vídeo a un tercero y debe pedirse explícitamente. Traducción en vivo: no implementada (necesita modelos).
+- **[PENDIENTE]** Sincronía de clips con `source_in` distinto y de más de 2 minutos de audio (se analizan solo los primeros 120 s).

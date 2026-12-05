@@ -23,6 +23,7 @@ dependencies = [
   "uvicorn>=0.32",
   "jsonschema>=4.23",
   "opentimelineio>=0.18.1",
+  "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
@@ -104,6 +105,6 @@ layers = [
   "aidivid.cli",
   "aidivid.doctor | aidivid.server | aidivid.mcp",
   "aidivid.render",
-  "aidivid.media | aidivid.audio | aidivid.color | aidivid.ai | aidivid.interchange | aidivid.storage | aidivid.obs",
+  "aidivid.media | aidivid.audio | aidivid.capture | aidivid.color | aidivid.ai | aidivid.interchange | aidivid.storage | aidivid.obs",
   "aidivid.core",
 ]

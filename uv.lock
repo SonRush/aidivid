@@ -13,6 +13,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "jsonschema" },
+    { name = "numpy" },
     { name = "opentimelineio" },
     { name = "uvicorn" },
 ]
@@ -45,6 +46,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "faster-whisper", marker = "extra == 'ai'", specifier = ">=1.1" },
     { name = "jsonschema", specifier = ">=4.23" },
+    { name = "numpy", specifier = ">=2.0" },
     { name = "opentimelineio", specifier = ">=0.18.1" },
     { name = "uvicorn", specifier = ">=0.32" },
 ]

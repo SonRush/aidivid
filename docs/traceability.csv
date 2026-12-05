@@ -28,3 +28,12 @@ NF-01,Must,docs/adr/0007-servidor-local-y-sesion.md,tests/security/test_server_s
 F-02-esquema,Must,src/aidivid/core/project.schema.json,tests/contract/test_contracts.py::test_invalid_projects_are_rejected,verified
 NF-05,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/integration/test_editing_api.py::test_crash_recovery_replays_journal,verified
 F-16,Should,docs/adr/0009-ia-local-y-artefactos.md,tests/ai/test_ai_core.py::test_parser_rejects_everything_outside_the_allowlist + inyección,verified
+F-17,Should,docs/requirements.md,(sin modelo de embeddings),blocked
+F-18,Should,docs/requirements.md,(sin modelo TTS/clonación),blocked
+F-19,Should,docs/requirements.md,(sin modelo de segmentación),blocked
+F-20,Could,docs/requirements.md,(sin modelo de separación de stems),blocked
+F-21,Should,docs/requirements.md,tests/ai/test_reframe.py (cobertura >= 95 % con recorrido sintético; detector real pendiente),partial
+F-22,Could,docs/requirements.md,(depende de F-17),blocked
+F-23,Could,docs/requirements.md,tests/ai/test_capture_sync.py::test_offset_on_real_media + test_multicam_sync_proposal_via_api,verified
+F-24,Should,docs/requirements.md,tests/ai/test_capture_sync.py::test_recorder_stops_cleanly_and_file_is_playable + test_killed_recording_is_still_recoverable + tests/policy::test_no_global_input_hooks,partial
+F-25,Could,docs/requirements.md,tests/ai/test_capture_sync.py::test_rtmp_validation_redaction_and_args (solo constructor de comando; sin emisión),partial

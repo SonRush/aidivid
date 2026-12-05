@@ -221,6 +221,10 @@ class ProjectService:
         log_event("lut.imported")
         return source.name
 
+    def folder(self) -> Path:
+        with self._lock:
+            return self._require()[0]
+
     def media(self, media_id: str) -> MediaRef:
         with self._lock:
             found = self._require()[1].find_media(media_id)

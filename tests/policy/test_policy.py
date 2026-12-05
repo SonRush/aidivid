@@ -137,3 +137,23 @@ def test_no_binaries_tracked() -> None:
         if head[:2] == b"MZ" or head == b"\x7fELF":
             offenders.append(path.relative_to(ROOT).as_posix())
     assert not offenders, "binarios ejecutables en el repositorio:\n" + "\n".join(offenders)
+
+
+# F-24: la captura nunca instala *hooks* globales de teclado/ratón ni registra pulsaciones.
+INPUT_HOOK_TERMS = (
+    "pynput",
+    "SetWindowsHookEx",
+    "GetAsyncKeyState",
+    "GetKeyboardState",
+    "win32api",
+)
+
+
+def test_no_global_input_hooks() -> None:
+    offenders = [
+        f"{p.relative_to(ROOT)}: {term}"
+        for p in _python_sources()
+        for term in INPUT_HOOK_TERMS
+        if term in p.read_text(encoding="utf-8")
+    ]
+    assert not offenders, "hooks de entrada globales:\n" + "\n".join(offenders)

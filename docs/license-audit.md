@@ -9,6 +9,7 @@ Criterio: AIDivid es Apache-2.0 ([ADR-0005](adr/0005-licencia-apache-2.md)). Sol
 | OpenTimelineIO | Apache-2.0 | Dependencia Python | Sí | Aprobada (Fase 3) |
 | FastAPI / Pydantic / Uvicorn | MIT | Dependencias Python | Sí | Aprobadas (Fase 2) |
 | React / Vite | MIT | UI | Sí | Aprobadas |
+| NumPy | BSD-3-Clause | Dependencia Python (correlación de audio, Fase 7) | Sí | Aprobada (Fase 7) |
 | faster-whisper | MIT | Transcripción opcional | Sí | Candidata (Fase 5, requiere spike) |
 | Modelos Whisper (pesos) | MIT | Datos opcionales | Sí | Candidatos; licencia del modelo anotada en el manifiesto |
 | Modelos con licencias restringidas (uso no comercial, RAIL) | Variadas | — | A decidir | Solo con ADR y aviso al usuario; nunca por defecto |

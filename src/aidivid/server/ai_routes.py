@@ -13,6 +13,8 @@ from aidivid.ai.device import detect_device
 from aidivid.ai.proposals import Proposal, make_proposal
 from aidivid.ai.providers import LLM, AIUnavailableError, Transcriber, to_srt, to_vtt
 from aidivid.ai.silence import SilenceError, cut_commands, detect_silences, filler_intervals
+from aidivid.audio.sync import SyncError, decode_mono, estimate_offset
+from aidivid.core.commands import Command
 from aidivid.core.errors import AIDividError
 from aidivid.core.timeline import timeline_to_dict
 from aidivid.media.tools import ToolMissingError, find_tool
@@ -24,6 +26,7 @@ from aidivid.server.models import (
     ProposalOut,
     SegmentOut,
     SilenceProposalIn,
+    SyncProposalIn,
     TimelineOut,
     TranscribeIn,
     TranscriptOut,
@@ -33,6 +36,7 @@ from aidivid.server.security import Authed
 from aidivid.server.service import ProjectService
 
 MAX_PROPOSALS = 20
+MIN_SYNC_CONFIDENCE = 0.1
 
 
 def _out(p: Proposal) -> ProposalOut:
@@ -141,6 +145,31 @@ def install_ai_routes(
             return remember(plan_with_llm(llm, timeline, body.request, context))
         except AIDividError as exc:
             raise ApiError(422, "El copiloto no produjo una propuesta válida", str(exc)) from exc
+
+    @app.post("/v1/multicam/sync-proposals", operation_id="proposeMulticamSync", status_code=201)
+    def multicam(body: SyncProposalIn, _: Authed) -> ProposalOut:
+        timeline = service.timeline()[0]
+        try:
+            ffmpeg = find_tool("ffmpeg")
+            ref_clip = timeline.find_clip(body.reference_clip_id)[1]
+            reference = decode_mono(ffmpeg, service.media(ref_clip.media_id).path)
+            commands: list[Command] = []
+            for clip_id in body.clip_ids:
+                clip = timeline.find_clip(clip_id)[1]
+                other = decode_mono(ffmpeg, service.media(clip.media_id).path)
+                offset, confidence = estimate_offset(reference, other)
+                if confidence < MIN_SYNC_CONFIDENCE:
+                    raise SyncError(f"confianza insuficiente para {clip_id!r} ({confidence:.2f})")
+                shift = round(offset * timeline.fps[0] / timeline.fps[1])
+                start = ref_clip.start + (ref_clip.source_in - clip.source_in) - shift
+                if start < 0:
+                    raise SyncError(f"{clip_id!r} quedaría antes del inicio; mueve la referencia")
+                commands.append(Command("move_clip", {"clip_id": clip_id, "start": start}))
+        except ToolMissingError as exc:
+            raise ApiError(503, "Falta ffmpeg", str(exc)) from exc
+        except AIDividError as exc:
+            raise ApiError(422, "No se pudo sincronizar", str(exc)) from exc
+        return propose("multicam-sync", "Sincronizar cámaras por audio", commands)
 
     @app.get("/v1/ai/proposals/{proposal_id}", operation_id="getProposal")
     def get_proposal(proposal_id: str, _: Authed) -> ProposalOut:

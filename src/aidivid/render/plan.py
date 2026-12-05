@@ -84,6 +84,26 @@ def _color_effect(effect: Effect, fps: tuple[int, int]) -> str | None:
     return None
 
 
+def _reframe_filters(clip: Clip, fps: tuple[int, int]) -> list[str]:
+    """Recorte con relación de aspecto fija y centro animable (antes de escalar)."""
+    out: list[str] = []
+    for effect in clip.effects:
+        if effect.type != "reframe":
+            continue
+        aw, ah = _int_param(effect, "aspect_w"), _int_param(effect, "aspect_h")
+        center = expression(effect.params["center_x"], fps)
+        out.append(
+            f"crop=w='min(iw,ih*{aw}/{ah})':h='min(ih,iw*{ah}/{aw})':"
+            f"x='(iw-ow)*clip({center},0,1)':y='(ih-oh)/2'"
+        )
+    return out
+
+
+def _int_param(effect: Effect, name: str) -> int:
+    value = effect.params[name]
+    return int(value) if isinstance(value, int | float) else 1
+
+
 def _video_effects(clip: Clip, fps: tuple[int, int], assets_dir: Path | None) -> list[str]:
     filters: list[str] = []
     for effect in clip.effects:
@@ -117,8 +137,9 @@ def _video_chain(
         else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + clip.duration},"
     )
     effects = "".join(f"{f}," for f in _video_effects(clip, fps, assets_dir))
+    reframe = "".join(f"{f}," for f in _reframe_filters(clip, fps))
     return (
-        f"[{index}:v:0]fps={num}/{den},{trim}setpts=PTS-STARTPTS,"
+        f"[{index}:v:0]fps={num}/{den},{trim}setpts=PTS-STARTPTS,{reframe}"
         f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
         f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,{effects}"
         f"setpts=PTS+{_sec(clip.start, fps)}/TB[v{index}]"

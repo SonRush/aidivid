@@ -51,6 +51,11 @@ SPECS: Mapping[str, Mapping[str, ParamSpec]] = {
     "blur": {"sigma": ParamSpec(0.0, 50.0, 2.0)},
     "fade_in": {"frames": ParamSpec(1, 600, 15, integer=True)},
     "fade_out": {"frames": ParamSpec(1, 600, 15, integer=True)},
+    "reframe": {
+        "center_x": ParamSpec(0.0, 1.0, 0.5, animatable=True),
+        "aspect_w": ParamSpec(1, 32, 9, integer=True),
+        "aspect_h": ParamSpec(1, 32, 16, integer=True),
+    },
     "lut": {},  # el nombre del archivo viaja en `params["file"]` (texto), ver parse_effect
 }
 TEXT_PARAMS: Mapping[str, tuple[str, ...]] = {"lut": ("file",)}

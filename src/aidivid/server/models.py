@@ -186,3 +186,26 @@ class AIStatus(_Strict):
     llm: bool
     device: str
     detail: str
+
+
+class SyncProposalIn(_Strict):
+    reference_clip_id: str = Field(min_length=1)
+    clip_ids: list[str] = Field(min_length=1, max_length=16)
+
+
+class RegionIn(_Strict):
+    x: int = Field(ge=0, le=100_000)
+    y: int = Field(ge=0, le=100_000)
+    width: int = Field(ge=16, le=16384)
+    height: int = Field(ge=16, le=16384)
+
+
+class CaptureStartIn(_Strict):
+    fps: int = Field(default=30, ge=1, le=120)
+    microphone: str | None = Field(default=None, max_length=200)
+    region: RegionIn | None = None
+
+
+class CaptureOut(_Strict):
+    id: str
+    status: Literal["recording", "stopped"]

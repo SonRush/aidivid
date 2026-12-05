@@ -13,11 +13,11 @@ from fastapi.staticfiles import StaticFiles
 
 from aidivid import __version__
 from aidivid.ai.providers import LLM, Transcriber
-from aidivid.core.project import MediaRef
 from aidivid.core.timeline import Timeline, timeline_to_dict
 from aidivid.media.tools import ToolMissingError
 from aidivid.render.profiles import PROFILES, available_encoders, candidate_encoders
 from aidivid.server.ai_routes import install_ai_routes
+from aidivid.server.capture_routes import RecorderFactory, default_factory, install_capture_routes
 from aidivid.server.exports import ExportJob, ExportManager
 from aidivid.server.models import (
     CommandIn,
@@ -34,6 +34,7 @@ from aidivid.server.models import (
     TimelineOut,
     TransactionIn,
 )
+from aidivid.server.outputs import media_out as _media_out
 from aidivid.server.problems import ApiError, install_handlers
 from aidivid.server.security import (
     COOKIE_NAME,
@@ -49,19 +50,6 @@ FALLBACK_PAGE = (
     "<h1>AIDivid</h1><p>La interfaz no está compilada. Ejecuta <code>pnpm install &amp;&amp; "
     "pnpm build</code> en <code>apps/ui</code> y recarga.</p>"
 )
-
-
-def _media_out(ref: MediaRef) -> MediaOut:
-    return MediaOut(
-        id=ref.id,
-        kind=ref.kind,
-        fingerprint=ref.fingerprint,
-        duration_s=ref.duration_s,
-        width=ref.width,
-        height=ref.height,
-        video_codec=ref.video_codec,
-        audio_codec=ref.audio_codec,
-    )
 
 
 def _project_out(opened: Opened) -> ProjectOut:
@@ -110,6 +98,7 @@ def create_app(
     *,
     transcriber: Transcriber | None = None,
     llm: LLM | None = None,
+    recorder_factory: RecorderFactory = default_factory,
 ) -> FastAPI:
     """Crea la aplicación con su token efímero y, opcionalmente, la UI compilada."""
     exports = ExportManager()
@@ -133,6 +122,7 @@ def create_app(
     install_handlers(app)
     service: ProjectService = app.state.service
     install_ai_routes(app, service, transcriber, llm)
+    install_capture_routes(app, service, recorder_factory)
     app.state.exports = exports
 
     @app.get("/health", operation_id="getHealth", response_model=Health)
