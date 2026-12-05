@@ -2,6 +2,9 @@ import type { components } from "./schema";
 
 export type Media = components["schemas"]["Media"];
 export type Project = components["schemas"]["Project"];
+export type Timeline = components["schemas"]["Timeline"];
+export type ExportJob = components["schemas"]["Export"];
+export type ExportProfile = components["schemas"]["ExportProfile"];
 
 /** El token vive solo en memoria: se lee del fragmento (#token=...) y se borra de la URL. */
 function takeToken(): string {
@@ -48,6 +51,17 @@ export const api = {
   saveProject: () => call<undefined>("POST", "/v1/projects/current/save"),
   listMedia: () => call<Media[]>("GET", "/v1/media"),
   importMedia: (path: string) => call<Media>("POST", "/v1/media", { path }),
+  getTimeline: () => call<Timeline>("GET", "/v1/timeline"),
+  command: (op: string, args: Record<string, unknown>) =>
+    call<Timeline>("POST", "/v1/commands", { op, args }),
+  undo: () => call<Timeline>("POST", "/v1/undo"),
+  redo: () => call<Timeline>("POST", "/v1/redo"),
+  profiles: () => call<ExportProfile[]>("GET", "/v1/export-profiles"),
+  createExport: (profile: string, output: string, overwrite: boolean) =>
+    call<ExportJob>("POST", "/v1/exports", { profile, output, overwrite }),
+  getExport: (id: string) => call<ExportJob>("GET", `/v1/exports/${id}`),
+  cancelExport: (id: string) => call<ExportJob>("DELETE", `/v1/exports/${id}`),
+  waveformUrl: (id: string) => `/v1/media/${id}/waveform`,
   thumbnailUrl: (id: string) => `/v1/media/${id}/thumbnail`,
   streamUrl: (id: string) => `/v1/media/${id}/stream`,
 };

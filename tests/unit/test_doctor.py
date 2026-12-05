@@ -120,4 +120,25 @@ def test_run_tool_con_comando_inexistente() -> None:
 
 def test_run_checks_devuelve_todos_los_chequeos() -> None:
     ids = [c.id for c in doctor.run_checks()]
-    assert ids == ["python", "platform", "uv", "ffmpeg", "ffprobe", "gpu", "disk", "network"]
+    assert ids == [
+        "python",
+        "platform",
+        "uv",
+        "ffmpeg",
+        "ffprobe",
+        "h264",
+        "gpu",
+        "disk",
+        "network",
+    ]
+
+
+def test_h264_encoder_check() -> None:
+    from aidivid.doctor import Status, check_h264_encoder  # noqa: PLC0415
+
+    ok = check_h264_encoder(frozenset({"libx264", "h264_nvenc", "otro"}))
+    assert ok.status is Status.OK
+    assert ok.detail == "libx264, h264_nvenc"
+    lgpl = check_h264_encoder(frozenset({"libvpx-vp9"}))
+    assert lgpl.status is Status.WARN
+    assert lgpl.remedy

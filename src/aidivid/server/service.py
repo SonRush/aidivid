@@ -2,16 +2,40 @@
 
 from __future__ import annotations
 
+import json
 import threading
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
-from aidivid.core.errors import ProjectError
+from aidivid.core.commands import Command, CommandStack, command_from_dict
+from aidivid.core.errors import AIDividError, ProjectError
 from aidivid.core.project import MediaRef, Project
+from aidivid.core.timeline import EditError, Timeline
+from aidivid.interchange.otio import otio_to_timeline, timeline_to_otio
 from aidivid.media.probe import MediaError, probe_media
 from aidivid.media.thumbs import ensure_thumbnail
+from aidivid.media.waveform import ensure_waveform
 from aidivid.obs import log_event
+from aidivid.render.plan import RenderPlan, build_plan
 from aidivid.server.problems import ApiError
-from aidivid.storage import create_project, load_project, save_project
+from aidivid.storage import (
+    append_journal,
+    clear_journal,
+    create_project,
+    load_project,
+    read_journal,
+    read_timeline_text,
+    save_project,
+    write_timeline_text,
+)
+
+
+@dataclass(frozen=True)
+class Opened:
+    project: Project
+    recovered_commands: int = 0
 
 
 class ProjectService:
@@ -21,38 +45,130 @@ class ProjectService:
         self._lock = threading.RLock()
         self._folder: Path | None = None
         self._project: Project | None = None
+        self._stack = CommandStack()
 
     def _require(self) -> tuple[Path, Project]:
         if self._folder is None or self._project is None:
             raise ApiError(409, "Sin proyecto", "Crea o abre un proyecto primero")
         return self._folder, self._project
 
-    def create(self, folder: str, name: str) -> Project:
+    # ------------------------------------------------------------------ proyecto
+    def create(self, folder: str, name: str) -> Opened:
         with self._lock:
             try:
                 project = create_project(Path(folder), name)
+                resolved = Path(folder).resolve()
+                stack = CommandStack(Timeline(fps=project.settings.frame_rate))
+                write_timeline_text(resolved, timeline_to_otio(stack.timeline, project.name))
             except (ProjectError, OSError) as exc:
                 raise ApiError(422, "No se pudo crear el proyecto", str(exc)) from exc
-            self._folder, self._project = Path(folder).resolve(), project
+            self._folder, self._project, self._stack = resolved, project, stack
             log_event("project.created", project_id=project.id)
-            return project
+            return Opened(project)
 
-    def open(self, folder: str) -> Project:
+    def open(self, folder: str) -> Opened:
         with self._lock:
             try:
                 project = load_project(Path(folder))
-            except ProjectError as exc:
+                resolved = Path(folder).resolve()
+                text = read_timeline_text(resolved)
+                base = otio_to_timeline(text) if text else Timeline(fps=project.settings.frame_rate)
+                stack, recovered = self._replay(CommandStack(base), read_journal(resolved))
+            except (ProjectError, EditError, OSError) as exc:
                 raise ApiError(422, "No se pudo abrir el proyecto", str(exc)) from exc
-            self._folder, self._project = Path(folder).resolve(), project
-            log_event("project.opened", project_id=project.id, schema=project.schema_version)
-            return project
+            self._folder, self._project, self._stack = resolved, project, stack
+            log_event("project.opened", project_id=project.id, recovered=recovered)
+            return Opened(project, recovered)
+
+    @staticmethod
+    def _replay(stack: CommandStack, lines: list[str]) -> tuple[CommandStack, int]:
+        """Reaplica el diario de comandos (recuperación tras una caída)."""
+        count = 0
+        for line in lines:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                break  # línea truncada por la caída: se ignora lo que sigue
+            try:
+                if entry.get("undo"):
+                    stack.undo()
+                elif entry.get("redo"):
+                    stack.redo()
+                elif "transaction" in entry:
+                    stack.execute_transaction([command_from_dict(c) for c in entry["transaction"]])
+                else:
+                    stack.execute(command_from_dict(entry["cmd"]))
+            except (EditError, KeyError, AttributeError):
+                break
+            count += 1
+        return stack, count
 
     def save(self) -> None:
         with self._lock:
             folder, project = self._require()
             save_project(folder, project)
+            write_timeline_text(folder, timeline_to_otio(self._stack.timeline, project.name))
+            clear_journal(folder)  # lo guardado ya contiene todo lo del diario
             log_event("project.saved", project_id=project.id)
 
+    # ----------------------------------------------------------------- timeline
+    def timeline(self) -> tuple[Timeline, bool, bool]:
+        with self._lock:
+            self._require()
+            return self._stack.timeline, self._stack.can_undo, self._stack.can_redo
+
+    def _journal(self, entry: Mapping[str, Any]) -> None:
+        folder = self._require()[0]
+        append_journal(folder, json.dumps(entry, ensure_ascii=False, separators=(",", ":")))
+
+    def execute(self, data: Mapping[str, Any]) -> None:
+        with self._lock:
+            self._require()
+            try:
+                command = command_from_dict(data)
+                self._check_media(command)
+                self._stack.execute(command)
+            except AIDividError as exc:
+                raise ApiError(422, "Edición no válida", str(exc)) from exc
+            self._journal({"cmd": command.to_dict()})
+
+    def transaction(self, items: list[Mapping[str, Any]]) -> None:
+        with self._lock:
+            self._require()
+            try:
+                commands = [command_from_dict(i) for i in items]
+                for command in commands:
+                    self._check_media(command)
+                self._stack.execute_transaction(commands)
+            except AIDividError as exc:
+                raise ApiError(422, "Edición no válida", str(exc)) from exc
+            self._journal({"transaction": [c.to_dict() for c in commands]})
+
+    def _check_media(self, command: Command) -> None:
+        if command.op == "insert_clip":
+            media_id = command.args.get("media_id")
+            if not isinstance(media_id, str) or self._require()[1].find_media(media_id) is None:
+                raise EditError("el medio del clip no está en el proyecto")
+
+    def undo(self) -> None:
+        with self._lock:
+            self._require()
+            try:
+                self._stack.undo()
+            except EditError as exc:
+                raise ApiError(409, "Nada que deshacer", str(exc)) from exc
+            self._journal({"undo": True})
+
+    def redo(self) -> None:
+        with self._lock:
+            self._require()
+            try:
+                self._stack.redo()
+            except EditError as exc:
+                raise ApiError(409, "Nada que rehacer", str(exc)) from exc
+            self._journal({"redo": True})
+
+    # -------------------------------------------------------------------- medios
     def list_media(self) -> tuple[MediaRef, ...]:
         with self._lock:
             return self._require()[1].media
@@ -83,8 +199,24 @@ class ProjectService:
 
     def thumbnail(self, media_id: str) -> Path:
         ref = self.media(media_id)
-        folder = self._require()[0]
         try:
-            return ensure_thumbnail(folder / "cache", ref)
+            return ensure_thumbnail(self._require()[0] / "cache", ref)
         except MediaError as exc:
             raise ApiError(404, "Sin miniatura", str(exc)) from exc
+
+    def waveform(self, media_id: str) -> Path:
+        ref = self.media(media_id)
+        try:
+            return ensure_waveform(self._require()[0] / "cache", ref)
+        except MediaError as exc:
+            raise ApiError(404, "Sin forma de onda", str(exc)) from exc
+
+    # -------------------------------------------------------------------- render
+    def render_plan(self) -> RenderPlan:
+        with self._lock:
+            _, project = self._require()
+            media = {m.id: m for m in project.media}
+            try:
+                return build_plan(self._stack.timeline, replace(project.settings), media)
+            except AIDividError as exc:
+                raise ApiError(422, "No se puede exportar", str(exc)) from exc

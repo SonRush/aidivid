@@ -75,6 +75,34 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
 
   await page.getByRole("button", { name: "Guardar" }).click();
 
+  // Edición: pista, clip, dividir, deshacer/rehacer y exportar.
+  await page.getByRole("button", { name: "+ Pista de vídeo" }).click();
+  await page.getByRole("button", { name: "Añadir medio seleccionado" }).click();
+  const clips = page.getByRole("button", { name: /^Clip clip-/ });
+  await expect(clips).toHaveCount(1);
+  await clips.first().click();
+  await page.getByLabel("Fotograma de corte").fill("20");
+  await page.getByRole("button", { name: "Dividir" }).click();
+  await expect(clips).toHaveCount(2);
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(clips).toHaveCount(1);
+  await page.getByRole("button", { name: "Rehacer" }).click();
+  await expect(clips).toHaveCount(2);
+
+  const exported = join(work, "salida.mp4");
+  await page.getByLabel("Archivo de salida (ruta absoluta)").fill(exported);
+  await page.getByRole("button", { name: "Exportar" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "done" })).toBeVisible({ timeout: 30_000 });
+  const ffprobe = process.env.AIDIVID_FFPROBE || "ffprobe";
+  const probe = spawnSync(
+    ffprobe,
+    ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", exported],
+    { encoding: "utf8" },
+  );
+  expect(Number(probe.stdout.trim())).toBeGreaterThan(1.5);
+
+  await page.getByRole("button", { name: "Guardar" }).click();
+
   // Reabrir en una página nueva: el estado vuelve del disco.
   await page.goto(url);
   await page.getByLabel("Carpeta del proyecto").fill(folder);

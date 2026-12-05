@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Media, type Project } from "./api/client";
+import { TimelineEditor } from "./TimelineEditor";
 
 export function App() {
   const [project, setProject] = useState<Project | null>(null);
@@ -113,6 +114,8 @@ export function App() {
           </ul>
         </section>
       )}
+
+      {project && <TimelineEditor key={project.id} media={media} selectedMedia={selected} onError={setMessage} />}
 
       {selected && (
         <section aria-labelledby="monitor">

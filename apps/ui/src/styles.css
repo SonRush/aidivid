@@ -1,0 +1,11 @@
+:root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+main { max-width: 960px; margin: 0 auto; padding: 1rem; }
+label { display: block; margin: 0.4rem 0; }
+button { margin: 0 0.25rem 0.25rem 0; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #1a73e8; outline-offset: 2px; }
+.timeline { border: 1px solid #888; border-radius: 4px; padding: 4px; }
+.lane { display: flex; align-items: center; height: 40px; margin: 2px 0; }
+.lane-name { width: 1.5rem; font-weight: 700; text-align: center; }
+.lane-body { position: relative; flex: 1; height: 100%; background: rgba(128,128,128,.15); }
+.clip { position: absolute; top: 2px; bottom: 2px; margin: 0; padding: 0 4px; overflow: hidden; border: 2px solid #0b57d0; background: #d3e3fd; color: #041e49; border-radius: 3px; }
+.clip.selected { border-color: #b3261e; background: #f9dedc; color: #410e0b; }

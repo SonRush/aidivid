@@ -18,6 +18,17 @@ PROTECTED = [
     ("POST", "/v1/media"),
     ("GET", "/v1/media/x/thumbnail"),
     ("GET", "/v1/media/x/stream"),
+    ("GET", "/v1/media/x/waveform"),
+    ("GET", "/v1/timeline"),
+    ("POST", "/v1/commands"),
+    ("POST", "/v1/commands/transaction"),
+    ("POST", "/v1/undo"),
+    ("POST", "/v1/redo"),
+    ("GET", "/v1/export-profiles"),
+    ("GET", "/v1/exports"),
+    ("POST", "/v1/exports"),
+    ("GET", "/v1/exports/x"),
+    ("DELETE", "/v1/exports/x"),
 ]
 
 

@@ -157,3 +157,23 @@ def test_app_matches_openapi_contract() -> None:
         if method != "HEAD"
     }
     assert actual == expected
+
+
+@requires_ffmpeg
+def test_fuzz_truncated_and_mutated_media_never_crashes(
+    client: TestClient, project: Path, sample_video: Path, tmp_path: Path
+) -> None:
+    """Fase 3: archivos truncados o con bytes alterados dan 422 o se importan, nunca caen."""
+    import random  # noqa: PLC0415
+
+    data = sample_video.read_bytes()
+    rng = random.Random(1234)  # noqa: S311  # fuzzing reproducible, sin uso criptográfico
+    for n in range(12):
+        mutated = bytearray(data[: rng.randint(64, len(data))])
+        for _ in range(rng.randint(0, 20)):
+            mutated[rng.randrange(len(mutated))] = rng.randrange(256)
+        victim = tmp_path / f"f{n}.mp4"
+        victim.write_bytes(bytes(mutated))
+        response = client.post("/v1/media", json={"path": str(victim)})
+        assert response.status_code in (201, 422), (n, response.text)
+    assert client.get("/health").status_code == 200

@@ -55,3 +55,60 @@ def save_project(folder: Path, project: Project) -> None:
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
         raise
+
+
+TIMELINE_FILE = "project.otio"
+JOURNAL_DIR = "journal"
+JOURNAL_FILE = "commands.jsonl"
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".part")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        Path(tmp).replace(path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def read_timeline_text(folder: Path) -> str | None:
+    """Contenido de `project.otio` o `None` si todavía no existe."""
+    path = folder.resolve() / TIMELINE_FILE
+    if not path.is_file():
+        return None
+    if path.stat().st_size > MAX_PROJECT_BYTES * 8:
+        raise ProjectError("project.otio es demasiado grande")
+    return path.read_text(encoding="utf-8")
+
+
+def write_timeline_text(folder: Path, text: str) -> None:
+    _atomic_write(folder.resolve() / TIMELINE_FILE, text)
+
+
+def journal_path(folder: Path) -> Path:
+    return folder.resolve() / JOURNAL_DIR / JOURNAL_FILE
+
+
+def append_journal(folder: Path, line: str) -> None:
+    """Añade una línea al diario y la fuerza a disco (recuperación ante caída, NF-05)."""
+    path = journal_path(folder)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(line + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def read_journal(folder: Path) -> list[str]:
+    path = journal_path(folder)
+    if not path.is_file():
+        return []
+    return [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def clear_journal(folder: Path) -> None:
+    journal_path(folder).unlink(missing_ok=True)

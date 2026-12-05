@@ -14,9 +14,9 @@ NF-14,Must,docs/adr/0004-estructura-del-repositorio.md,uv run lint-imports,verif
 NF-17,Must,docs/adr/0005-licencia-apache-2.md,CI job reuse,planned
 F-01,Must,docs/acceptance-criteria.md#f-01,tests/integration/test_api.py::test_import_list_thumbnail_and_persistence; test_import_corrupt_and_hostile_paths_keep_server_alive,verified
 F-02,Must,docs/project-format.md,tests/unit/test_core_project.py; apps/ui/e2e/flow.spec.ts (deshacer/rehacer en Fase 3),partial
-F-03,Must,docs/acceptance-criteria.md#f-03,tests/unit/core (Fase 3),pending
-F-04,Must,docs/acceptance-criteria.md#f-04,e2e + benchmark (Fase 3),pending
-F-06,Must,docs/adr/0006-spikes-fase-1.md,tests/integration/render (Fase 3),pending
+F-03,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/unit/test_timeline_commands.py (incluye propiedad Hypothesis),verified
+F-04,Must,docs/acceptance-criteria.md#f-04,tests/render/test_render.py (sincronia A/V exportada); preview en navegador pendiente (spike a),partial
+F-06,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/render/test_render.py; tests/integration/test_editing_api.py::test_export_end_to_end,verified
 F-07,Must,docs/acceptance-criteria.md#f-07,tests/unit/render + imagen (Fase 4),pending
 F-09,Must,docs/acceptance-criteria.md#f-09,tests/unit/color (Fase 4),pending
 F-11,Must,docs/acceptance-criteria.md#f-11,tests/integration/audio (Fase 4),pending
@@ -26,3 +26,4 @@ F-14,Must,docs/acceptance-criteria.md#f-14,tests/ai (Fase 5),pending
 F-15,Must,docs/acceptance-criteria.md#f-15,tests/ai + e2e (Fase 5),pending
 NF-01,Must,docs/adr/0007-servidor-local-y-sesion.md,tests/security/test_server_security.py,verified
 F-02-esquema,Must,src/aidivid/core/project.schema.json,tests/contract/test_contracts.py::test_invalid_projects_are_rejected,verified
+NF-05,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/integration/test_editing_api.py::test_crash_recovery_replays_journal,verified

@@ -126,6 +126,28 @@ def check_ffmpeg(
     return Check(tool, tool, Status.OK, f"{tool} {version}")
 
 
+def check_h264_encoder(encoders: frozenset[str] | None = None) -> Check:
+    """Indica si ffmpeg puede codificar H.264 (las compilaciones LGPL no traen libx264)."""
+    if encoders is None:
+        try:
+            from aidivid.render.profiles import available_encoders  # noqa: PLC0415
+
+            encoders = available_encoders()
+        except Exception:  # sin ffmpeg o salida inesperada: ya lo avisan los chequeos de ffmpeg
+            return Check("h264", "Codificador H.264", Status.WARN, "no se pudo determinar")
+    order = ("libx264", "h264_nvenc", "h264_qsv", "h264_amf", "h264_mf")
+    found = [name for name in order if name in encoders]
+    if found:
+        return Check("h264", "Codificador H.264", Status.OK, ", ".join(found))
+    return Check(
+        "h264",
+        "Codificador H.264",
+        Status.WARN,
+        "ninguno disponible",
+        "Usa WebM/VP9 o un FFmpeg con libx264 o con aceleración por hardware.",
+    )
+
+
 def check_disk(path: Path | None = None, min_gb: float = MIN_FREE_GB) -> Check:
     """Comprueba el espacio libre en el disco de trabajo (sin imprimir la ruta)."""
     target = path or Path.cwd()
@@ -187,6 +209,7 @@ def run_checks() -> list[Check]:
         check_uv(),
         check_ffmpeg(tool="ffmpeg"),
         check_ffmpeg(tool="ffprobe"),
+        check_h264_encoder(),
         check_gpu(),
         check_disk(),
         check_network_policy(),

@@ -1,0 +1,257 @@
+"""Comandos de edición reversibles (patrón Command) y pila de deshacer/rehacer.
+
+Un comando es una función pura `Timeline -> Timeline` descrita por datos (serializable para el
+diario de recuperación). Como el estado es inmutable, deshacer es restaurar la instantánea previa.
+La IA, MCP y la UI solo emiten comandos; nunca mutan el timeline directamente.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Any
+
+from aidivid.core.timeline import (
+    Clip,
+    EditError,
+    Marker,
+    Timeline,
+    Track,
+    TrackKind,
+    with_clips,
+)
+
+Handler = Callable[[Timeline, Mapping[str, Any]], Timeline]
+
+
+def _int(args: Mapping[str, Any], key: str) -> int:
+    value = args.get(key)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise EditError(f"el argumento {key!r} debe ser un entero")
+    return value
+
+
+def _str(args: Mapping[str, Any], key: str) -> str:
+    value = args.get(key)
+    if not isinstance(value, str) or not value:
+        raise EditError(f"el argumento {key!r} debe ser un texto no vacío")
+    return value
+
+
+def _fresh(timeline: Timeline, args: Mapping[str, Any], key: str = "id") -> str:
+    new_id = _str(args, key)
+    if new_id in timeline.all_ids():
+        raise EditError(f"el identificador {new_id!r} ya existe")
+    return new_id
+
+
+def _add_track(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    kind = _str(a, "kind")
+    if kind not in ("video", "audio"):
+        raise EditError("kind debe ser 'video' o 'audio'")
+    track_kind: TrackKind = "video" if kind == "video" else "audio"
+    return tl.with_track(Track(id=_fresh(tl, a), kind=track_kind))
+
+
+def _insert_clip(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track = tl.track(_str(a, "track_id"))
+    clip = Clip(
+        id=_fresh(tl, a),
+        media_id=_str(a, "media_id"),
+        start=_int(a, "start"),
+        source_in=_int(a, "source_in"),
+        duration=_int(a, "duration"),
+    )
+    return tl.replace_track(with_clips(track, (*track.clips, clip)))
+
+
+def _split(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    at = _int(a, "at")
+    if not clip.start < at < clip.end:
+        raise EditError("el punto de corte debe estar dentro del clip")
+    left = replace(clip, duration=at - clip.start)
+    right = Clip(
+        id=_fresh(tl, a, "new_id"),
+        media_id=clip.media_id,
+        start=at,
+        source_in=clip.source_in + (at - clip.start),
+        duration=clip.end - at,
+    )
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, left, right)))
+
+
+def _move(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    src_track, clip = tl.find_clip(_str(a, "clip_id"))
+    dest_id = a.get("track_id", src_track.id)
+    dest = tl.track(dest_id if isinstance(dest_id, str) else src_track.id)
+    if dest.kind != src_track.kind:
+        raise EditError("no se puede mover un clip a una pista de otro tipo")
+    moved = replace(clip, start=_int(a, "start"))
+    if dest.id == src_track.id:
+        clips = tuple(c for c in dest.clips if c.id != clip.id)
+        return tl.replace_track(with_clips(dest, (*clips, moved)))
+    removed = replace(src_track, clips=tuple(c for c in src_track.clips if c.id != clip.id))
+    return tl.replace_track(removed).replace_track(with_clips(dest, (*dest.clips, moved)))
+
+
+def _trim(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    edge, delta = _str(a, "edge"), _int(a, "delta")
+    if edge == "start":
+        new = replace(
+            clip, start=clip.start + delta, source_in=clip.source_in + delta,
+            duration=clip.duration - delta,
+        )  # fmt: skip
+    elif edge == "end":
+        new = replace(clip, duration=clip.duration + delta)
+    else:
+        raise EditError("edge debe ser 'start' o 'end'")
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, new)))
+
+
+def _slip(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    new = replace(clip, source_in=clip.source_in + _int(a, "delta"))
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, new)))
+
+
+def _roll(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    """Mueve el corte entre dos clips contiguos sin cambiar la duración total."""
+    track, left = tl.find_clip(_str(a, "clip_id"))
+    delta = _int(a, "delta")
+    right = next((c for c in track.clips if c.start == left.end), None)
+    if right is None:
+        raise EditError("el clip no tiene un vecino contiguo a su derecha")
+    new_left = replace(left, duration=left.duration + delta)
+    new_right = replace(
+        right, start=right.start + delta, source_in=right.source_in + delta,
+        duration=right.duration - delta,
+    )  # fmt: skip
+    others = tuple(c for c in track.clips if c.id not in (left.id, right.id))
+    return tl.replace_track(with_clips(track, (*others, new_left, new_right)))
+
+
+def _delete(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    ripple = a.get("ripple", False)
+    if not isinstance(ripple, bool):
+        raise EditError("ripple debe ser booleano")
+    remaining = []
+    for c in track.clips:
+        if c.id == clip.id:
+            continue
+        remaining.append(
+            replace(c, start=c.start - clip.duration) if ripple and c.start >= clip.end else c
+        )
+    return tl.replace_track(with_clips(track, tuple(remaining)))
+
+
+def _duplicate(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    copy = replace(clip, id=_fresh(tl, a, "new_id"), start=clip.end)
+    return tl.replace_track(with_clips(track, (*track.clips, copy)))
+
+
+def _add_marker(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    frame = _int(a, "frame")
+    if frame < 0:
+        raise EditError("el marcador no puede estar antes del inicio")
+    label = a.get("label", "")
+    if not isinstance(label, str):
+        raise EditError("label debe ser texto")
+    return replace(tl, markers=(*tl.markers, Marker(_fresh(tl, a), frame, label)))
+
+
+HANDLERS: Mapping[str, Handler] = {
+    "add_track": _add_track,
+    "insert_clip": _insert_clip,
+    "split_clip": _split,
+    "move_clip": _move,
+    "trim_clip": _trim,
+    "slip_clip": _slip,
+    "roll_edit": _roll,
+    "delete_clip": _delete,
+    "duplicate_clip": _duplicate,
+    "add_marker": _add_marker,
+}
+
+
+@dataclass(frozen=True)
+class Command:
+    """Orden de edición descrita por datos: `op` + argumentos."""
+
+    op: str
+    args: Mapping[str, Any] = field(default_factory=dict)
+
+    def apply(self, timeline: Timeline) -> Timeline:
+        handler = HANDLERS.get(self.op)
+        if handler is None:
+            raise EditError(f"operación desconocida: {self.op!r}")
+        return handler(timeline, self.args)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"op": self.op, "args": dict(self.args)}
+
+
+def command_from_dict(data: Mapping[str, Any]) -> Command:
+    if set(data) - {"op", "args"} or not isinstance(data.get("op"), str):
+        raise EditError("un comando necesita 'op' y 'args'")
+    args = data.get("args", {})
+    if not isinstance(args, dict):
+        raise EditError("'args' debe ser un objeto")
+    if data["op"] not in HANDLERS:
+        raise EditError(f"operación desconocida: {data['op']!r}")
+    return Command(data["op"], args)
+
+
+@dataclass
+class CommandStack:
+    """Estado actual con historial de deshacer/rehacer."""
+
+    timeline: Timeline = field(default_factory=Timeline)
+    _undo: list[Timeline] = field(default_factory=list)
+    _redo: list[Timeline] = field(default_factory=list)
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self._undo)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self._redo)
+
+    def execute(self, command: Command) -> Timeline:
+        """Aplica el comando; si falla, el estado queda intacto."""
+        new_state = command.apply(self.timeline)
+        self._undo.append(self.timeline)
+        self._redo.clear()
+        self.timeline = new_state
+        return new_state
+
+    def undo(self) -> Timeline:
+        if not self._undo:
+            raise EditError("no hay nada que deshacer")
+        self._redo.append(self.timeline)
+        self.timeline = self._undo.pop()
+        return self.timeline
+
+    def redo(self) -> Timeline:
+        if not self._redo:
+            raise EditError("no hay nada que rehacer")
+        self._undo.append(self.timeline)
+        self.timeline = self._redo.pop()
+        return self.timeline
+
+    def execute_transaction(self, commands: list[Command]) -> Timeline:
+        """Aplica varios comandos como un solo paso deshacible (todo o nada)."""
+        state = self.timeline
+        for command in commands:
+            state = command.apply(state)
+        self._undo.append(self.timeline)
+        self._redo.clear()
+        self.timeline = state
+        return state

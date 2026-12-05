@@ -22,6 +22,7 @@ dependencies = [
   "fastapi>=0.115",
   "uvicorn>=0.32",
   "jsonschema>=4.23",
+  "opentimelineio>=0.18.1",
 ]
 
 [project.scripts]
@@ -42,6 +43,7 @@ dev = [
   "openapi-spec-validator>=0.7",
   "types-pyyaml>=6.0",
   "types-jsonschema>=4.23",
+  "hypothesis>=6.170.28",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -55,16 +57,22 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "S", "C4", "PT", "RUF", "N", "PL", "T20"]
-ignore = ["PLR2004"]
+ignore = ["PLR2004", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603", "S607", "PLR0913"]
+"src/aidivid/server/app.py" = ["PLR0915"]
+"src/aidivid/render/profiles.py" = ["E501"]
+"tests/**" = ["S101", "S603", "S607", "PLR0913", "E501"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["opentimelineio", "opentimelineio.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

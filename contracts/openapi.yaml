@@ -143,6 +143,163 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "416": { description: Rango no satisfacible }
+  /v1/media/{media_id}/waveform:
+    get:
+      operationId: getWaveform
+      summary: Forma de onda PNG del audio del medio
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: Imagen PNG
+          content:
+            image/png:
+              schema: { type: string, contentEncoding: base64 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/timeline:
+    get:
+      operationId: getTimeline
+      summary: Línea de tiempo actual y estado de deshacer/rehacer
+      responses:
+        "200":
+          description: Timeline
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/commands:
+    post:
+      operationId: applyCommand
+      summary: Aplica un comando de edición (único camino para modificar el timeline)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Command" }
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/commands/transaction:
+    post:
+      operationId: applyTransaction
+      summary: Aplica varios comandos como un solo paso deshacible (todo o nada)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Transaction" }
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/undo:
+    post:
+      operationId: undo
+      summary: Deshace el último paso
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/redo:
+    post:
+      operationId: redo
+      summary: Rehace el último paso deshecho
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /v1/export-profiles:
+    get:
+      operationId: listExportProfiles
+      summary: Perfiles de exportación y si este ffmpeg puede usarlos
+      responses:
+        "200":
+          description: Perfiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ExportProfile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/exports:
+    get:
+      operationId: listExports
+      summary: Exportaciones de esta sesión
+      responses:
+        "200":
+          description: Trabajos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Export" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: createExport
+      summary: Encola una exportación del timeline actual (instantánea inmutable)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateExport" }
+      responses:
+        "202":
+          description: Trabajo en cola
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/exports/{job_id}:
+    get:
+      operationId: getExport
+      summary: Estado y progreso de una exportación
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Trabajo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: cancelExport
+      summary: Cancela una exportación (limpia archivos temporales)
+      parameters:
+        - $ref: "#/components/parameters/JobId"
+      responses:
+        "200":
+          description: Trabajo (en proceso de cancelación)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
 components:
   securitySchemes:
     bearerAuth:
@@ -155,12 +312,22 @@ components:
       name: aidivid_session
       description: Solo para lecturas de medios (miniaturas y flujo); nunca para operaciones que cambian estado.
   parameters:
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     MediaId:
       name: media_id
       in: path
       required: true
       schema: { type: string, format: uuid }
   responses:
+    Conflict:
+      description: Estado incompatible (sin proyecto, nada que deshacer, archivo existente)
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Unauthorized:
       description: Falta el token, es inválido, o el Host/Origin no es el esperado
       content:
@@ -219,6 +386,10 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         schema_version: { type: integer, minimum: 1 }
+        recovered_commands:
+          type: integer
+          minimum: 0
+          description: Comandos recuperados del diario tras una caída
     Media:
       type: object
       required: [id, kind, fingerprint]
@@ -231,3 +402,97 @@ components:
         height: { type: integer }
         video_codec: { type: string }
         audio_codec: { type: string }
+    FrameRate:
+      type: object
+      required: [num, den]
+      properties:
+        num: { type: integer, minimum: 1 }
+        den: { type: integer, minimum: 1 }
+    Clip:
+      type: object
+      description: Todos los tiempos son fotogramas enteros a la frecuencia del proyecto.
+      required: [id, media_id, start, source_in, duration]
+      properties:
+        id: { type: string }
+        media_id: { type: string }
+        start: { type: integer, minimum: 0 }
+        source_in: { type: integer, minimum: 0 }
+        duration: { type: integer, minimum: 1 }
+    Track:
+      type: object
+      required: [id, kind, clips]
+      properties:
+        id: { type: string }
+        kind: { enum: [video, audio] }
+        clips:
+          type: array
+          items: { $ref: "#/components/schemas/Clip" }
+    Marker:
+      type: object
+      required: [id, frame, label]
+      properties:
+        id: { type: string }
+        frame: { type: integer, minimum: 0 }
+        label: { type: string }
+    Timeline:
+      type: object
+      required: [fps, duration, tracks, markers, can_undo, can_redo]
+      properties:
+        fps: { $ref: "#/components/schemas/FrameRate" }
+        duration: { type: integer, minimum: 0 }
+        tracks:
+          type: array
+          items: { $ref: "#/components/schemas/Track" }
+        markers:
+          type: array
+          items: { $ref: "#/components/schemas/Marker" }
+        can_undo: { type: boolean }
+        can_redo: { type: boolean }
+    Command:
+      type: object
+      additionalProperties: false
+      required: [op]
+      description: |
+        `op` ∈ add_track, insert_clip, split_clip, move_clip, trim_clip, slip_clip, roll_edit,
+        delete_clip, duplicate_clip, add_marker. Los argumentos se validan estrictamente.
+      properties:
+        op: { type: string }
+        args: { type: object, additionalProperties: true }
+    Transaction:
+      type: object
+      additionalProperties: false
+      required: [commands]
+      properties:
+        commands:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: "#/components/schemas/Command" }
+    ExportProfile:
+      type: object
+      required: [id, label, container, extension, available]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        container: { type: string }
+        extension: { type: string }
+        available: { type: boolean }
+    CreateExport:
+      type: object
+      additionalProperties: false
+      required: [profile, output]
+      properties:
+        profile: { type: string }
+        output: { type: string, minLength: 1, description: Ruta absoluta del archivo de salida }
+        overwrite: { type: boolean, default: false }
+    Export:
+      type: object
+      required: [id, profile, status, progress]
+      properties:
+        id: { type: string, format: uuid }
+        profile: { type: string }
+        status: { enum: [queued, running, done, failed, cancelled] }
+        progress: { type: number, minimum: 0, maximum: 1 }
+        error: { type: [string, "null"] }
+        encoder: { type: [string, "null"] }
+        duration_s: { type: [number, "null"] }
