@@ -90,3 +90,9 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **Hecho:** autorrevisión de seguridad en `docs/security-review-ia.md` (la revisión humana queda para mañana).
 - **[PENDIENTE]** Captura real `gdigrab`: no la hice (grabaría tu pantalla sin que estés presente); la pruebas tú.
 - **[PENDIENTE]** Pendientes técnicos de UI/transiciones/mutation: mañana.
+
+### Modelos y captura (autorizados por el responsable)
+- **Hecho:** descargados (3,4 GB, en `models/`, ignorado por git; huellas SHA-256 en `models/MANIFEST.md` local): faster-whisper-base (MIT), Qwen3-4B Q4_K_M GGUF (Apache-2.0), CLIP ViT-B/32 laion2B (MIT), Demucs htdemucs (MIT), U²-Net de rembg (Apache-2.0), voz Piper es_ES davefx medium (CC0).
+- **[PENDIENTE]** Solo están en disco: ninguna función de IA los usa todavía (WER base, búsqueda visual, stems, quitar fondo, TTS sin integrar; F-17/18/19/20/22 siguen sin implementar). Falta añadirlos a `tools/manifest.toml` con URL y SHA-256.
+- **Hecho:** captura real con `gdigrab` (4 s, H.264, 3840×1080, 4,8 MB, `rc` 0); archivo borrado sin abrirlo.
+- **Nota:** los «1,9 GB libres» eran el disco C: (carpeta temporal); el proyecto está en D: con 1,7 TB libres.
