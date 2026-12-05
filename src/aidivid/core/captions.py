@@ -48,7 +48,8 @@ def parse_captions(text: str, fps: tuple[int, int]) -> list[RawCaption]:
         if index is None:
             continue  # cabecera WEBVTT, NOTE, etc.
         arrow = _ARROW.match(lines[index])
-        assert arrow is not None  # noqa: S101 - garantizado por la búsqueda anterior
+        if arrow is None:  # pragma: no cover - garantizado por la búsqueda anterior
+            continue
         start_s, end_s = _seconds(arrow.group(1)), _seconds(arrow.group(2))
         if end_s <= start_s:
             raise CaptionError("un subtítulo termina antes de empezar")

@@ -78,7 +78,8 @@ def _color_effect(effect: Effect, fps: tuple[int, int]) -> str | None:
         )
     if effect.type == "blur":
         sigma = p["sigma"]
-        assert not isinstance(sigma, Animated)  # noqa: S101 - el esquema no permite animar blur
+        if isinstance(sigma, Animated):  # pragma: no cover - el esquema no permite animar blur
+            raise RenderError("el desenfoque no admite animación")
         return f"gblur=sigma={sigma:.3f}" if sigma > 0 else None
     return None
 
