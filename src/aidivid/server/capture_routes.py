@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import sys
+import platform
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -22,7 +22,7 @@ MAX_ACTIVE = 1
 
 
 def default_factory(output: Path, body: CaptureStartIn) -> Recorder:
-    if sys.platform != "win32":
+    if platform.system() != "Windows":
         raise ApiError(
             501, "No disponible", "La captura de pantalla solo está en Windows (por ahora)"
         )
