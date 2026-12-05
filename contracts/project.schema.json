@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SonRush/aidivid/contracts/project.schema.json",
+  "title": "AIDivid project.json v1",
+  "description": "Metadatos, ajustes y registro de medios de un proyecto. La línea de tiempo vive en project.otio (OpenTimelineIO).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "name", "created_at", "updated_at", "settings", "media", "timeline_file"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "format": "uuid" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "timeline_file": { "const": "project.otio" },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame_rate", "resolution", "audio_sample_rate"],
+      "properties": {
+        "frame_rate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["num", "den"],
+          "properties": {
+            "num": { "type": "integer", "minimum": 1 },
+            "den": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "resolution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 16, "maximum": 16384 },
+            "height": { "type": "integer", "minimum": 16, "maximum": 16384 }
+          }
+        },
+        "audio_sample_rate": { "enum": [44100, 48000, 96000] }
+      }
+    },
+    "media": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/media" }
+    }
+  },
+  "$defs": {
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "kind", "fingerprint"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Ruta relativa a la carpeta del proyecto o absoluta; los medios se referencian, no se copian."
+        },
+        "kind": { "enum": ["video", "audio", "image"] },
+        "fingerprint": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "Huella del contenido, para detectar medios movidos o cambiados."
+        },
+        "duration_s": { "type": "number", "minimum": 0 },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "video_codec": { "type": "string" },
+        "audio_codec": { "type": "string" }
+      }
+    }
+  }
+}

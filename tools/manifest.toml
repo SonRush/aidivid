@@ -1,8 +1,20 @@
 # SPDX-FileCopyrightText: 2026 AIDivid contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Manifiesto de artefactos externos (binarios/modelos) que AIDivid puede descargar con permiso
-# explícito del usuario. Cada entrada exige URL fija + SHA-256 + licencia. Vacío en la Fase 0;
-# se llena en la Fase 5 (FFmpeg LGPL, ver ADR-0002). Nada se descarga sin pasar por aquí.
+# Manifiesto de artefactos externos que AIDivid puede descargar SOLO con permiso explícito del
+# usuario (ADR-0002, D-2). Cada entrada exige URL inmutable, SHA-256, licencia y tamaño.
+# Las huellas vienen del resumen que publica GitHub para cada recurso; el gestor de la Fase 5
+# las volverá a verificar contra el archivo descargado antes de usarlo.
 schema = 1
-artifacts = []
+
+[[artifacts]]
+id = "ffmpeg-win64-lgpl"
+name = "FFmpeg (compilación LGPL, sin componentes GPL ni no libres)"
+version = "n8.1.4-3-gdda796fddf"
+platform = "windows-x86_64"
+url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-04-12-45/ffmpeg-n8.1.4-3-gdda796fddf-win64-lgpl-8.1.zip"
+sha256 = "c4b0c8d8e1b90861be009c3596c9b6f14299ba4cf99c643e3198e5def5d4c1bb"
+size_bytes = 171091974
+license = "LGPL-2.1-or-later"
+source_code = "https://github.com/FFmpeg/FFmpeg"
+status = "candidate"  # candidate -> approved tras la prueba de la Fase 5

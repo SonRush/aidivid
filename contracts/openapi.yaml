@@ -1,0 +1,213 @@
+openapi: 3.1.0
+info:
+  title: AIDivid local API
+  version: 0.1.0
+  summary: API local de AIDivid (solo 127.0.0.1, sin cuentas)
+  description: |
+    Fuente única del contrato; el cliente TypeScript se genera de este archivo.
+    Toda ruta salvo `/health` exige `Authorization: Bearer <token efímero>`, un `Host`
+    de bucle local y, si hay `Origin`, que sea el propio servidor (amenazas T-01…T-04).
+  license:
+    name: Apache-2.0
+    identifier: Apache-2.0
+servers:
+  - url: http://127.0.0.1:{port}
+    variables:
+      port: { default: "8000" }
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Estado del servidor (sin datos sensibles)
+      security: []
+      responses:
+        "200":
+          description: Servidor activo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /v1/projects:
+    post:
+      operationId: createProject
+      summary: Crea un proyecto en una carpeta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateProject" }
+      responses:
+        "201":
+          description: Proyecto creado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/projects/open:
+    post:
+      operationId: openProject
+      summary: Abre un proyecto existente (migra el esquema si hace falta)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OpenProject" }
+      responses:
+        "200":
+          description: Proyecto abierto
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Project" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/projects/current/save:
+    post:
+      operationId: saveProject
+      summary: Guarda el proyecto actual
+      responses:
+        "204": { description: Guardado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/media:
+    get:
+      operationId: listMedia
+      summary: Lista los medios del proyecto actual
+      responses:
+        "200":
+          description: Medios
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Media" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      operationId: importMedia
+      summary: Importa un medio por ruta local (sondeo con ffprobe)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportMedia" }
+      responses:
+        "201":
+          description: Medio importado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Media" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/media/{mediaId}/thumbnail:
+    get:
+      operationId: getThumbnail
+      summary: Miniatura del medio
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: Imagen JPEG
+          content:
+            image/jpeg:
+              schema: { type: string, contentEncoding: base64 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/media/{mediaId}/stream:
+    get:
+      operationId: streamMedia
+      summary: Sirve el medio con peticiones de rango (rutas saneadas)
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+        - name: Range
+          in: header
+          required: false
+          schema: { type: string, pattern: "^bytes=\\d*-\\d*$" }
+      responses:
+        "200": { description: Contenido completo }
+        "206": { description: Contenido parcial }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "416": { description: Rango no satisfacible }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Token aleatorio generado en cada arranque; nunca se guarda en disco.
+  parameters:
+    MediaId:
+      name: mediaId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Falta el token, es inválido, o el Host/Origin no es el esperado
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: No existe
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Invalid:
+      description: Entrada inválida o medio no soportado
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties:
+        status: { const: ok }
+        version: { type: string }
+    Problem:
+      type: object
+      description: RFC 9457 (problem details)
+      required: [type, title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+    CreateProject:
+      type: object
+      additionalProperties: false
+      required: [folder, name]
+      properties:
+        folder: { type: string, minLength: 1 }
+        name: { type: string, minLength: 1, maxLength: 200 }
+    OpenProject:
+      type: object
+      additionalProperties: false
+      required: [folder]
+      properties:
+        folder: { type: string, minLength: 1 }
+    ImportMedia:
+      type: object
+      additionalProperties: false
+      required: [path]
+      properties:
+        path: { type: string, minLength: 1 }
+    Project:
+      type: object
+      required: [id, name, schema_version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        schema_version: { type: integer, minimum: 1 }
+    Media:
+      type: object
+      required: [id, kind, fingerprint]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { enum: [video, audio, image] }
+        fingerprint: { type: string, pattern: "^sha256:[0-9a-f]{64}$" }
+        duration_s: { type: number, minimum: 0 }
+        width: { type: integer }
+        height: { type: integer }
+        video_codec: { type: string }
+        audio_codec: { type: string }

@@ -33,6 +33,11 @@ dev = [
   "bandit>=1.8",
   "pip-audit>=2.7",
   "cyclonedx-bom>=5.0",
+  "jsonschema>=4.23",
+  "pyyaml>=6.0",
+  "openapi-spec-validator>=0.7",
+  "types-pyyaml>=6.0",
+  "types-jsonschema>=4.23",
 ]
 
 [tool.hatch.build.targets.wheel]

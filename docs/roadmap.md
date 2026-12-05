@@ -1,6 +1,6 @@
 # Hoja de ruta pública
 
-El plan por fases está en [PLAN.md](../PLAN.md). Estado actual: **Fase 0 (cimientos)**.
+El plan por fases está en [PLAN.md](../PLAN.md). Estado actual: **Fase 1 (requisitos, arquitectura y contratos)** — Fase 0 completada.
 
 ## Fuera de la versión 1.0 (*Won't v1*)
 

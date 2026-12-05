@@ -17,3 +17,4 @@ Prob./Impacto: B = bajo · M = medio · A = alto. Se revisa en cada cierre de fa
 | R-11 | Un solo mantenedor | A | M | Documentación, ADRs, procesos escritos | todas | abierto |
 | R-12 | Material sin base de derechos o de terceros copiado | M | A | ADR-0001, `PROVENANCE.md`, `reuse lint`, escáner de licencias | todas | mitigado en Fase 0 |
 | R-13 | `uv` o Python 3.12 ausentes en la máquina del usuario | M | M | `doctor` y lanzador explican cómo resolverlo; descarga solo bajo confirmación | 0, 2 | abierto |
+| R-14 | Las compilaciones LGPL de FFmpeg no traen `libx264`: la exportación H.264 por software podría no estar disponible | M | M | Detectar codificadores en `doctor`; usar NVENC/AMF/QSV/MF, VP9/AV1 o el FFmpeg del usuario; verificar el artefacto antes de aprobarlo (ADR-0006) | 1, 5 | abierto |

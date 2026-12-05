@@ -1,6 +1,6 @@
 # Requisitos (ISO/IEC/IEEE 29148, formato resumido)
 
-Cada requisito tiene **ID, prioridad MoSCoW, criterio de aceptación y método de verificación**. La trazabilidad hacia pruebas está en [traceability.csv](traceability.csv). Los criterios de los *Must* se detallarán en formato Given/When/Then en la Fase 1.
+Cada requisito tiene **ID, prioridad MoSCoW, criterio de aceptación y método de verificación**. La trazabilidad hacia pruebas está en [traceability.csv](traceability.csv). Los criterios Given/When/Then de los *Must* están en [acceptance-criteria.md](acceptance-criteria.md).
 
 Método de verificación: **T** = prueba automática · **I** = inspección/revisión · **D** = demostración · **A** = análisis/medición.
 
