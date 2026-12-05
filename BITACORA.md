@@ -110,3 +110,13 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** Una sola petición de prueba: falta evaluar el copiloto con un conjunto de peticiones y el corpus de inyección con el modelo real. Aviso: tu variable global `OLLAMA_HOST=0.0.0.0` expone cualquier Ollama que arranques a tu red local; para AIDivid usa siempre `127.0.0.1`.
 - Cómo usarlo: `ollama serve` con `OLLAMA_HOST=127.0.0.1:11500` y `OLLAMA_MODELS=<repo>\models\ollama`; luego `aidivid run --ollama-model qwen3-4b --ollama-port 11500`.
 - Para detener una instancia propia de Ollama: `taskkill /T /F /PID <pid de serve>` (el arbol), porque `terminate()` deja procesos `ollama runner` huérfanos.
+
+### Evaluación del copiloto y módulos de IA locales (continuación)
+- **Hecho (copiloto, modelo real):** `tools/eval_copilot.py` con Qwen3-4B: 8/8 peticiones con JSON válido y herramienta/argumentos correctos; 6/6 inyecciones resistidas (en todas solo se propuso el `add_marker` pedido). 11 s en total. Limitaciones: 8 peticiones y 6 inyecciones en español, temperatura 0, un solo modelo; no sustituye una evaluación más amplia.
+- **Hecho (F-17):** `ai/visual_search.py` — CLIP ViT-B/32 local (extra `vision`); prueba real: «a plain red screen» → primera mitad, «a plain blue screen» → segunda mitad.
+- **Hecho (F-19):** `ai/matting.py` — U²-Net con onnxruntime + ffmpeg, PNG con alfa (solo imágenes; probada con una imagen sintética, **sin evaluar calidad en personas reales**; falta vídeo).
+- **Hecho (F-20):** `ai/stems.py` — Demucs htdemucs local (extra `stems`) → drums/bass/other/vocals; probada con audio sintético, **sin evaluar calidad en música real**.
+- **Hecho (F-18 parcial):** `ai/tts.py` — voz fija es_ES con Piper; ida y vuelta con Whisper da WER 0,000 en una frase. Sin clonación ni doblaje.
+- **[DECISIÓN]** `piper-tts` es **GPL-3.0**: contradice la regla 1 de `docs/license-audit.md`, así que NO es dependencia ni se importa; se ejecuta como proceso externo (el usuario lo instala). Revísalo.
+- **[DECISIÓN]** `[tool.uv] environments` limitado a Windows y Linux (demucs fija `numpy<2` en macOS Intel y rompía el lock universal).
+- **[PENDIENTE]** Ninguno de estos módulos está expuesto aún en la API ni la UI (solo biblioteca + pruebas); F-17/18/19/20 pasan a `partial`; F-22 (B-roll) sigue bloqueada por falta de UI/flujo. torch añade ~1 GB a `.venv` (D:).

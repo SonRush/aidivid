@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- IA local: LLM vía Ollama en loopback (ADR-0012), búsqueda visual con CLIP, quitar fondo con U²-Net, separación de pistas con Demucs y voz con Piper (proceso externo); evaluación del copiloto con modelo real.
 - Prueba de emisión RTMP de extremo a extremo contra un receptor local; autorrevisión de seguridad (`docs/security-review-ia.md`); ADR-0011 (AAF aplazada).
 - Fase 10: flujo de release por etiqueta (fuente, SBOM, SHA256SUMS) y guía `docs/release.md`; sin publicar nada.
 - Fase 9: UI bilingüe (ES/EN) con panel de herramientas (QC, exportar EDL/FCPXML/OTIO, propuesta de silencios con revisión), auditoría de accesibilidad `axe` en e2e, fuzzing de todos los analizadores de entrada, documentación Diátaxis y modelo de amenazas actualizado.

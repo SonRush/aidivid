@@ -41,7 +41,8 @@ def test_missing_models_are_domain_errors(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(
-    not VOICE.is_file() or importlib.util.find_spec("piper") is None, reason="sin voz/piper"
+    not VOICE.is_file() or importlib.util.find_spec("piper") is None,
+    reason="sin voz/piper (GPL, externo)",
 )
 def test_piper_synthesizes_playable_wav(tmp_path: Path) -> None:
     synth = PiperSynthesizer(VOICE)

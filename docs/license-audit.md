@@ -14,6 +14,13 @@ Criterio: AIDivid es Apache-2.0 ([ADR-0005](adr/0005-licencia-apache-2.md)). Sol
 | @axe-core/playwright (axe-core) | MPL-2.0 | Solo desarrollo/CI (pruebas de accesibilidad); no se distribuye | Sí | Aprobada (Fase 9) |
 | faster-whisper | MIT | Transcripción opcional | Sí | Candidata (Fase 5, requiere spike) |
 | Modelos Whisper (pesos) | MIT | Datos opcionales | Sí | Candidatos; licencia del modelo anotada en el manifiesto |
+| torch / torchvision | BSD-3 / Apache-2.0 y otras permisivas | Extras opcionales `vision`/`stems` (Fase 10+) | Sí | Aprobadas como extra |
+| open_clip_torch, timm, ftfy | MIT / Apache-2.0 | Extra `vision` (búsqueda visual) | Sí | Aprobadas como extra |
+| demucs, julius, einops | MIT | Extra `stems` | Sí | Aprobadas como extra |
+| lameenc (dependencia de demucs) | LGPL-3.0+ | Enlace dinámico vía rueda, solo extra `stems` | Sí (LGPL) | Aprobada como extra; no se redistribuye |
+| onnxruntime | MIT | Extra `ai` (quitar fondo, faster-whisper) | Sí | Aprobada como extra |
+| **piper-tts** | **GPL-3.0-or-later** | **Proceso externo** del usuario (voz sintética) | Solo como proceso externo | **No** es dependencia ni se importa (regla 1); `ai/tts.py` lo invoca por subprocess si el usuario lo instaló |
+| Pesos: CLIP laion2B, Demucs htdemucs, U²-Net, Qwen3-4B, voz Piper davefx | MIT / MIT / Apache-2.0 / Apache-2.0 / CC0 | Datos opcionales | Sí | En `tools/manifest.toml` con SHA-256 |
 | Modelos con licencias restringidas (uso no comercial, RAIL) | Variadas | — | A decidir | Solo con ADR y aviso al usuario; nunca por defecto |
 | AAF / FCPXML bibliotecas | Variadas | Fase 8 | A auditar | Pendiente |
 
