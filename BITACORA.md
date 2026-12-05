@@ -81,3 +81,12 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[AUTORIZACIÓN]** No se creó ninguna etiqueta, firma ni publicación en GitHub. Necesitas decidir: tu clave de firma (`git tag -s`), el número de versión (hoy `0.0.1`, estado «Planning»), y si quieres publicar ya.
 - **[PENDIENTE]** El flujo de release nunca se ejecutó (solo se dispara con etiqueta); probarlo con una etiqueta de prueba en un fork. Sin atestación de procedencia (acción de terceros sin fijar por SHA verificado).
 - **[PENDIENTE]** Prueba en máquina virtual limpia del lanzador y revisión humana de seguridad antes de la 0.1.0.
+
+### Respuestas del responsable y seguimiento (misma noche)
+- **[DECISIÓN]** Versión 0.1.0 aplicada en `pyproject.toml`. **[AUTORIZACIÓN]** sigue pendiente la etiqueta firmada (tu clave) y la publicación.
+- **[DECISIÓN]** F-26 AAF aplazada (ADR-0011, propuesta). Modelos: lista de recomendaciones entregada en el chat, nada descargado.
+- **Hecho:** RTMP probado de extremo a extremo contra un receptor ffmpeg en 127.0.0.1 (el «tercero» eres tú/tu equipo); no hay endpoint de emisión a URLs externas.
+- **Hecho:** lanzador probado desde un clon limpio en un directorio temporal con caché de uv vacía (sin VM de Claude: no tengo acceso a una). Resultado: `doctor` sin fallos; aviso de **solo 1,9 GB libres en disco** (se recomiendan 5).
+- **Hecho:** autorrevisión de seguridad en `docs/security-review-ia.md` (la revisión humana queda para mañana).
+- **[PENDIENTE]** Captura real `gdigrab`: no la hice (grabaría tu pantalla sin que estés presente); la pruebas tú.
+- **[PENDIENTE]** Pendientes técnicos de UI/transiciones/mutation: mañana.

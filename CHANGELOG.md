@@ -4,7 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Sin publicar]
 
+Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
+
 ### Añadido
+- Prueba de emisión RTMP de extremo a extremo contra un receptor local; autorrevisión de seguridad (`docs/security-review-ia.md`); ADR-0011 (AAF aplazada).
 - Fase 10: flujo de release por etiqueta (fuente, SBOM, SHA256SUMS) y guía `docs/release.md`; sin publicar nada.
 - Fase 9: UI bilingüe (ES/EN) con panel de herramientas (QC, exportar EDL/FCPXML/OTIO, propuesta de silencios con revisión), auditoría de accesibilidad `axe` en e2e, fuzzing de todos los analizadores de entrada, documentación Diátaxis y modelo de amenazas actualizado.
 - Fase 8: EDL CMX3600 y FCPXML 1.10 (ida y vuelta sin perder cortes ni pistas, importación como propuesta revisable), servidor MCP por stdio (`aidivid mcp`), control de calidad previo a exportar (`/v1/qc`).

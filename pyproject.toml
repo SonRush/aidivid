@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aidivid"
-version = "0.0.1"
+version = "0.1.0"
 description = "AIDivid (AI Director Video): editor de vídeo con IA local, abierto y sin cuentas"
 readme = "README.md"
 requires-python = ">=3.12"
