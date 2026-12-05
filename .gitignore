@@ -44,3 +44,7 @@ apps/ui/dist/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Playwright
+apps/ui/test-results/
+apps/ui/playwright-report/

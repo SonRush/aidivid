@@ -12,8 +12,8 @@ NF-04,Must,docs/threat-model.md,tests/policy/test_policy.py,verified
 NF-12,Must,docs/adr/0002-distribucion-sin-exe.md,CI matrix windows-latest + ubuntu-latest,planned
 NF-14,Must,docs/adr/0004-estructura-del-repositorio.md,uv run lint-imports,verified
 NF-17,Must,docs/adr/0005-licencia-apache-2.md,CI job reuse,planned
-F-01,Must,docs/acceptance-criteria.md#f-01,tests/integration (Fase 2),pending
-F-02,Must,docs/project-format.md,tests/unit + e2e (Fase 2-3),pending
+F-01,Must,docs/acceptance-criteria.md#f-01,tests/integration/test_api.py::test_import_list_thumbnail_and_persistence; test_import_corrupt_and_hostile_paths_keep_server_alive,verified
+F-02,Must,docs/project-format.md,tests/unit/test_core_project.py; apps/ui/e2e/flow.spec.ts (deshacer/rehacer en Fase 3),partial
 F-03,Must,docs/acceptance-criteria.md#f-03,tests/unit/core (Fase 3),pending
 F-04,Must,docs/acceptance-criteria.md#f-04,e2e + benchmark (Fase 3),pending
 F-06,Must,docs/adr/0006-spikes-fase-1.md,tests/integration/render (Fase 3),pending
@@ -24,5 +24,5 @@ F-12,Must,docs/acceptance-criteria.md#f-12,tests/integration/render (Fase 4),pen
 F-13,Must,docs/acceptance-criteria.md#f-13,tests/ai/eval (Fase 5),pending
 F-14,Must,docs/acceptance-criteria.md#f-14,tests/ai (Fase 5),pending
 F-15,Must,docs/acceptance-criteria.md#f-15,tests/ai + e2e (Fase 5),pending
-NF-01,Must,contracts/openapi.yaml,tests/contract/test_contracts.py::test_openapi_requires_auth_except_health; tests/security (Fase 2),partial
-F-02-esquema,Must,contracts/project.schema.json,tests/contract/test_contracts.py::test_invalid_projects_are_rejected,verified
+NF-01,Must,docs/adr/0007-servidor-local-y-sesion.md,tests/security/test_server_security.py,verified
+F-02-esquema,Must,src/aidivid/core/project.schema.json,tests/contract/test_contracts.py::test_invalid_projects_are_rejected,verified

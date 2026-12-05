@@ -4,7 +4,7 @@ Un proyecto es una **carpeta**, legible y comparable con `git diff`:
 
 ```
 MiProyecto/
-  project.json     # metadatos, ajustes, registro de medios  (esquema: contracts/project.schema.json)
+  project.json     # metadatos, ajustes, registro de medios  (esquema: src/aidivid/core/project.schema.json)
   project.otio     # línea de tiempo (OpenTimelineIO)
   journal/         # diario de comandos para recuperación (NF-05)
   cache/           # miniaturas, proxies, formas de onda (se puede borrar; ignorado por git)

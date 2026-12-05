@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/SonRush/aidivid/contracts/project.schema.json",
+  "$id": "https://github.com/SonRush/aidivid/src/aidivid/core/project.schema.json",
   "title": "AIDivid project.json v1",
   "description": "Metadatos, ajustes y registro de medios de un proyecto. La línea de tiempo vive en project.otio (OpenTimelineIO).",
   "type": "object",

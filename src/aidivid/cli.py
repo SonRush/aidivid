@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from aidivid import __version__
 from aidivid.doctor import exit_code, render_json, render_text, run_checks
@@ -21,6 +22,11 @@ def build_parser() -> argparse.ArgumentParser:
     doctor = sub.add_parser("doctor", help="diagnostico local (sin red)")
     doctor.add_argument("--json", action="store_true", help="salida en JSON")
 
+    run = sub.add_parser("run", help="arranca el servidor local y abre la interfaz")
+    run.add_argument("--port", type=int, default=0, help="puerto en 127.0.0.1 (0 = uno libre)")
+    run.add_argument("--no-browser", action="store_true", help="no abrir el navegador")
+    run.add_argument("--ui-dir", type=Path, default=None, help="carpeta de la UI compilada")
+
     sub.add_parser("version", help="muestra la version")
     return parser
 
@@ -31,6 +37,26 @@ def _configure_output() -> None:
         reconfigure = getattr(stream, "reconfigure", None)
         if callable(reconfigure):
             reconfigure(encoding="utf-8", errors="replace")
+
+
+def _run(port: int, *, open_browser: bool, ui_dir: Path | None) -> int:
+    """Arranca el servidor (importación diferida: doctor y version no cargan FastAPI)."""
+    from aidivid.media.tools import ToolMissingError, find_tool  # noqa: PLC0415
+    from aidivid.server.runtime import serve  # noqa: PLC0415
+
+    for tool in ("ffmpeg", "ffprobe"):
+        try:
+            find_tool(tool)
+        except ToolMissingError as exc:
+            print(f"Aviso: {exc} (la importacion de medios no funcionara).", file=sys.stderr)  # noqa: T201
+    try:
+        serve(port, open_browser=open_browser, ui_dir=ui_dir)
+    except OSError as exc:
+        print(f"No se pudo abrir el puerto: {exc}", file=sys.stderr)  # noqa: T201
+        return 1
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -44,4 +70,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = run_checks()
         print(render_json(checks) if args.json else render_text(checks))  # noqa: T201
         return exit_code(checks)
+    if args.command == "run":
+        return _run(args.port, open_browser=not args.no_browser, ui_dir=args.ui_dir)
     return 2  # pragma: no cover - argparse ya exige un subcomando válido

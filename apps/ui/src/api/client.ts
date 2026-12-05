@@ -1,0 +1,53 @@
+import type { components } from "./schema";
+
+export type Media = components["schemas"]["Media"];
+export type Project = components["schemas"]["Project"];
+
+/** El token vive solo en memoria: se lee del fragmento (#token=...) y se borra de la URL. */
+function takeToken(): string {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get("token") ?? "";
+  if (token) window.history.replaceState(null, "", window.location.pathname);
+  return token;
+}
+
+const token = takeToken();
+
+export class ApiProblem extends Error {
+  constructor(
+    public readonly status: number,
+    title: string,
+    detail?: string,
+  ) {
+    super(detail ? `${title}: ${detail}` : title);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))) as { title?: string; detail?: string };
+    throw new ApiProblem(response.status, problem.title ?? response.statusText, problem.detail);
+  }
+  return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+}
+
+export const api = {
+  hasToken: token !== "",
+  startSession: () => call<undefined>("POST", "/v1/session"),
+  createProject: (folder: string, name: string) =>
+    call<Project>("POST", "/v1/projects", { folder, name }),
+  openProject: (folder: string) => call<Project>("POST", "/v1/projects/open", { folder }),
+  saveProject: () => call<undefined>("POST", "/v1/projects/current/save"),
+  listMedia: () => call<Media[]>("GET", "/v1/media"),
+  importMedia: (path: string) => call<Media>("POST", "/v1/media", { path }),
+  thumbnailUrl: (id: string) => `/v1/media/${id}/thumbnail`,
+  streamUrl: (id: string) => `/v1/media/${id}/stream`,
+};

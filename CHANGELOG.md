@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ## [Sin publicar]
 
 ### Añadido
+- Fase 2: `aidivid run` (servidor FastAPI en 127.0.0.1 con token efímero, Host/Origin estrictos y cookie de sesión solo para lectura de medios), importación con `ffprobe`, miniaturas, flujo con *range requests*, proyecto v1 con validación por esquema y migraciones, registro JSON rotativo, UI mínima (React) con cliente tipado generado del OpenAPI y prueba e2e con Playwright.
 - Fase 0: repositorio, gobernanza, licencia Apache-2.0 (REUSE), requisitos, modelo de amenazas, ADRs, configuración de calidad y CI.
 - Comando `aidivid doctor` (diagnóstico local sin red) y lanzadores `aidivid.ps1` / `aidivid.sh`.
 - Pruebas de política que hacen cumplir: sin telemetría, sin código de licencias/pagos y sin bibliotecas de red.

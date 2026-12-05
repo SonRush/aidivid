@@ -28,6 +28,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
+  /v1/session:
+    post:
+      operationId: createSession
+      summary: Abre una sesión de navegador (cookie HttpOnly SameSite=Strict derivada del token)
+      description: Permite que `<video>` e `<img>` lean medios sin cabecera `Authorization`.
+      responses:
+        "204":
+          description: Cookie de sesión establecida
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /v1/projects:
     post:
       operationId: createProject
@@ -98,9 +107,12 @@ paths:
               schema: { $ref: "#/components/schemas/Media" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Invalid" }
-  /v1/media/{mediaId}/thumbnail:
+  /v1/media/{media_id}/thumbnail:
     get:
       operationId: getThumbnail
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       summary: Miniatura del medio
       parameters:
         - $ref: "#/components/parameters/MediaId"
@@ -112,9 +124,12 @@ paths:
               schema: { type: string, contentEncoding: base64 }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-  /v1/media/{mediaId}/stream:
+  /v1/media/{media_id}/stream:
     get:
       operationId: streamMedia
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
       summary: Sirve el medio con peticiones de rango (rutas saneadas)
       parameters:
         - $ref: "#/components/parameters/MediaId"
@@ -134,9 +149,14 @@ components:
       type: http
       scheme: bearer
       description: Token aleatorio generado en cada arranque; nunca se guarda en disco.
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: aidivid_session
+      description: Solo para lecturas de medios (miniaturas y flujo); nunca para operaciones que cambian estado.
   parameters:
     MediaId:
-      name: mediaId
+      name: media_id
       in: path
       required: true
       schema: { type: string, format: uuid }
