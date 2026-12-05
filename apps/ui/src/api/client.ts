@@ -5,6 +5,9 @@ export type Project = components["schemas"]["Project"];
 export type Timeline = components["schemas"]["Timeline"];
 export type ExportJob = components["schemas"]["Export"];
 export type ExportProfile = components["schemas"]["ExportProfile"];
+export type Proposal = components["schemas"]["Proposal"];
+export type QCReport = components["schemas"]["QCReport"];
+export type InterchangeFile = components["schemas"]["InterchangeFile"];
 
 /** El token vive solo en memoria: se lee del fragmento (#token=...) y se borra de la URL. */
 function takeToken(): string {
@@ -61,6 +64,12 @@ export const api = {
     call<ExportJob>("POST", "/v1/exports", { profile, output, overwrite }),
   getExport: (id: string) => call<ExportJob>("GET", `/v1/exports/${id}`),
   cancelExport: (id: string) => call<ExportJob>("DELETE", `/v1/exports/${id}`),
+  qc: () => call<QCReport>("POST", "/v1/qc"),
+  interchange: (format: "edl" | "fcpxml" | "otio") =>
+    call<InterchangeFile>("GET", `/v1/interchange/${format}`),
+  proposeSilence: (clipId: string) =>
+    call<Proposal>("POST", "/v1/ai/silence-proposals", { clip_id: clipId }),
+  applyProposal: (id: string) => call<Timeline>("POST", `/v1/ai/proposals/${id}/apply`),
   waveformUrl: (id: string) => `/v1/media/${id}/waveform`,
   thumbnailUrl: (id: string) => `/v1/media/${id}/thumbnail`,
   streamUrl: (id: string) => `/v1/media/${id}/stream`,

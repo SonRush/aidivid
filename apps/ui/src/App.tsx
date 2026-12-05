@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Media, type Project } from "./api/client";
+import { LANGS, useI18n, type Lang } from "./i18n";
 import { TimelineEditor } from "./TimelineEditor";
 
 export function App() {
+  const { t, lang, setLang } = useI18n();
   const [project, setProject] = useState<Project | null>(null);
   const [media, setMedia] = useState<Media[]>([]);
   const [selected, setSelected] = useState<Media | null>(null);
   const [message, setMessage] = useState("");
   const [folder, setFolder] = useState("");
-  const [name, setName] = useState("Mi proyecto");
+  const [name, setName] = useState(t("defaultName"));
   const [path, setPath] = useState("");
 
   useEffect(() => {
@@ -21,18 +23,18 @@ export function App() {
     try {
       await action();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Error desconocido");
+      setMessage(error instanceof Error ? error.message : t("unknownError"));
     }
-  }, []);
+  }, [t]);
 
   const refresh = useCallback(async () => setMedia(await api.listMedia()), []);
 
   if (!api.hasToken) {
     return (
       <main>
-        <h1>AIDivid</h1>
+        <h1>{t("appTitle")}</h1>
         <p role="alert">
-          Falta el token de sesión. Abre la dirección que imprime <code>aidivid run</code>.
+          {t("missingToken")} <code>aidivid run</code>.
         </p>
       </main>
     );
@@ -40,19 +42,29 @@ export function App() {
 
   return (
     <main>
-      <h1>AIDivid</h1>
+      <h1>{t("appTitle")}</h1>
+      <label>
+        {t("language")}
+        <select value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+          {Object.entries(LANGS).map(([code, label]) => (
+            <option key={code} value={code} lang={code}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <p aria-live="polite" role="status">
         {message}
       </p>
 
       <section aria-labelledby="proyecto">
-        <h2 id="proyecto">Proyecto {project ? `— ${project.name}` : ""}</h2>
+        <h2 id="proyecto">{t("project")} {project ? `— ${project.name}` : ""}</h2>
         <label>
-          Carpeta del proyecto
+          {t("projectFolder")}
           <input value={folder} onChange={(e) => setFolder(e.target.value)} />
         </label>
         <label>
-          Nombre
+          {t("name")}
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <button
@@ -63,7 +75,7 @@ export function App() {
             })
           }
         >
-          Crear
+          {t("create")}
         </button>
         <button
           onClick={() =>
@@ -73,18 +85,18 @@ export function App() {
             })
           }
         >
-          Abrir
+          {t("open")}
         </button>
         <button disabled={!project} onClick={() => void run(() => api.saveProject())}>
-          Guardar
+          {t("save")}
         </button>
       </section>
 
       {project && (
         <section aria-labelledby="medios">
-          <h2 id="medios">Medios</h2>
+          <h2 id="medios">{t("media")}</h2>
           <label>
-            Ruta absoluta del archivo
+            {t("mediaPath")}
             <input value={path} onChange={(e) => setPath(e.target.value)} />
           </label>
           <button
@@ -96,14 +108,14 @@ export function App() {
               })
             }
           >
-            Importar
+            {t("import")}
           </button>
           <ul>
             {media.map((m) => (
               <li key={m.id}>
                 <button onClick={() => setSelected(m)}>
                   {m.kind !== "audio" && (
-                    <img src={api.thumbnailUrl(m.id)} alt={`Miniatura de ${m.kind}`} width={160} />
+                    <img src={api.thumbnailUrl(m.id)} alt={`${t("thumbnailOf")} ${m.kind}`} width={160} />
                   )}
                   <span>
                     {m.kind} · {m.duration_s?.toFixed(1) ?? "?"} s · {m.width ?? "-"}×{m.height ?? "-"}
@@ -119,7 +131,7 @@ export function App() {
 
       {selected && (
         <section aria-labelledby="monitor">
-          <h2 id="monitor">Monitor</h2>
+          <h2 id="monitor">{t("monitor")}</h2>
           {selected.kind === "audio" ? (
             <audio controls src={api.streamUrl(selected.id)} />
           ) : (

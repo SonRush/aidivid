@@ -2,7 +2,7 @@
 
 Editor de vídeo con IA **local**, **abierto** y **sin cuentas**. Se ejecuta desde un clon de git, sin instalador `.exe`.
 
-> **Estado: Fase 2 (esqueleto andante).** Ya puedes crear/abrir un proyecto, importar un vídeo, verlo y guardarlo desde el navegador, todo en local. Aún no edita (eso llega en la Fase 3). El plan completo está en [PLAN.md](PLAN.md).
+> **Estado: candidato a 0.1 (fases 0-9 hechas, con reservas).** Edita (cortes, efectos, color/LUT, audio, subtítulos), exporta, importa/exporta EDL/FCPXML/OTIO, tiene propuestas de IA revisables y servidor MCP. Lo que falta o necesita tu decisión está en [BITACORA.md](BITACORA.md); el plan, en [PLAN.md](PLAN.md); la documentación, en [docs/](docs/README.md).
 
 ## Principios (son requisitos verificables)
 

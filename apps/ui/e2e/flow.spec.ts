@@ -4,13 +4,19 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { type Page, expect, test } from "@playwright/test";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 let server: ChildProcess;
 let url = "";
 let work = "";
 let video = "";
+
+async function expectAccessible(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+}
 
 test.beforeAll(async () => {
   work = mkdtempSync(join(tmpdir(), "aidivid-e2e-"));
@@ -89,6 +95,18 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
   await expect(clips).toHaveCount(1);
   await page.getByRole("button", { name: "Rehacer" }).click();
   await expect(clips).toHaveCount(2);
+
+  await expectAccessible(page);
+
+  // Herramientas: control de calidad e idioma.
+  await page.getByRole("button", { name: "Comprobar calidad" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /calidad/ })).toBeVisible();
+  await page.getByLabel("Idioma").selectOption("en");
+  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByLabel("Language").selectOption("es");
+  await expect(page.getByRole("heading", { name: "Línea de tiempo" })).toBeVisible();
 
   const exported = join(work, "salida.mp4");
   await page.getByLabel("Archivo de salida (ruta absoluta)").fill(exported);

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useI18n } from "./i18n";
+import { ToolsPanel } from "./ToolsPanel";
 import { api, type ExportJob, type ExportProfile, type Media, type Timeline } from "./api/client";
 
 const newId = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function TimelineEditor({ media, selectedMedia, onError }: Props) {
+  const { t } = useI18n();
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [selectedClip, setSelectedClip] = useState<string | null>(null);
   const [splitAt, setSplitAt] = useState(0);
@@ -26,10 +29,10 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
         const result = await action();
         if (result) setTimeline(result);
       } catch (error) {
-        onError(error instanceof Error ? error.message : "Error desconocido");
+        onError(error instanceof Error ? error.message : t("unknownError"));
       }
     },
-    [onError],
+    [onError, t],
   );
 
   useEffect(() => {
@@ -71,7 +74,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
   const addMedia = (m: Media) => {
     const track = m.kind === "audio" ? firstAudio : firstVideo;
     if (!track) {
-      onError("Añade primero una pista del tipo adecuado");
+      onError(t("addTrackFirst"));
       return;
     }
     const end = Math.max(0, ...track.clips.map((c) => c.start + c.duration));
@@ -100,48 +103,48 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
         });
       }, 500);
     } catch (error) {
-      onError(error instanceof Error ? error.message : "Error desconocido");
+      onError(error instanceof Error ? error.message : t("unknownError"));
     }
   };
 
   return (
     <section aria-labelledby="edicion">
-      <h2 id="edicion">Línea de tiempo</h2>
-      <div role="toolbar" aria-label="Edición">
-        <button onClick={() => void run("add_track", { id: newId("V"), kind: "video" })}>+ Pista de vídeo</button>
-        <button onClick={() => void run("add_track", { id: newId("A"), kind: "audio" })}>+ Pista de audio</button>
+      <h2 id="edicion">{t("timeline")}</h2>
+      <div role="toolbar" aria-label={t("editing")}>
+        <button onClick={() => void run("add_track", { id: newId("V"), kind: "video" })}>{t("addVideoTrack")}</button>
+        <button onClick={() => void run("add_track", { id: newId("A"), kind: "audio" })}>{t("addAudioTrack")}</button>
         <button disabled={!selectedMedia} onClick={() => selectedMedia && addMedia(selectedMedia)}>
-          Añadir medio seleccionado
+          {t("addSelectedMedia")}
         </button>
         <label>
-          Fotograma de corte
+          {t("splitFrame")}
           <input type="number" min={0} value={splitAt} onChange={(e) => setSplitAt(Number(e.target.value))} />
         </label>
         <button
           disabled={!selectedClip}
           onClick={() => void run("split_clip", { clip_id: selectedClip, at: splitAt, new_id: newId("clip") })}
         >
-          Dividir
+          {t("split")}
         </button>
         <button disabled={!selectedClip} onClick={() => void run("delete_clip", { clip_id: selectedClip, ripple: false })}>
-          Eliminar
+          {t("remove")}
         </button>
         <button disabled={!selectedClip} onClick={() => void run("delete_clip", { clip_id: selectedClip, ripple: true })}>
-          Eliminar y cerrar hueco
+          {t("removeRipple")}
         </button>
         <button disabled={!timeline.can_undo} onClick={() => void undo()}>
-          Deshacer
+          {t("undo")}
         </button>
         <button disabled={!timeline.can_redo} onClick={() => void redo()}>
-          Rehacer
+          {t("redo")}
         </button>
       </div>
       <p>
-        Duración: {timeline.duration} fotogramas ({(timeline.duration / fps).toFixed(2)} s) · {fps.toFixed(3)} fps
+        {t("duration")}: {timeline.duration} {t("frames")} ({(timeline.duration / fps).toFixed(2)} s) · {fps.toFixed(3)} fps
       </p>
-      <div className="timeline" role="group" aria-label="Pistas">
+      <div className="timeline" role="group" aria-label={t("tracks")}>
         {timeline.tracks.map((track) => (
-          <div key={track.id} className="lane" role="group" aria-label={`Pista ${track.kind} ${track.id}`}>
+          <div key={track.id} className="lane" role="group" aria-label={`${t("track")} ${track.kind} ${track.id}`}>
             <span className="lane-name">{track.kind === "video" ? "V" : "A"}</span>
             <div className="lane-body">
               {track.clips.map((clip) => (
@@ -150,7 +153,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
                   className={clip.id === selectedClip ? "clip selected" : "clip"}
                   style={{ left: `${(clip.start / total) * 100}%`, width: `${(clip.duration / total) * 100}%` }}
                   aria-pressed={clip.id === selectedClip}
-                  aria-label={`Clip ${clip.id}, inicio ${clip.start}, duración ${clip.duration}`}
+                  aria-label={`${t("clip")} ${clip.id}, ${t("start")} ${clip.start}, ${t("clipDuration")} ${clip.duration}`}
                   onClick={() => setSelectedClip(clip.id)}
                 >
                   {media.find((m) => m.id === clip.media_id)?.kind ?? "clip"}
@@ -161,32 +164,33 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
         ))}
       </div>
 
-      <h3>Exportar</h3>
+      <h3>{t("export")}</h3>
       <label>
-        Perfil
+        {t("profile")}
         <select value={profile} onChange={(e) => setProfile(e.target.value)}>
           {profiles.map((p) => (
             <option key={p.id} value={p.id} disabled={!p.available}>
               {p.label}
-              {p.available ? "" : " (no disponible en este ffmpeg)"}
+              {p.available ? "" : ` ${t("unavailable")}`}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Archivo de salida (ruta absoluta)
+        {t("outputFile")}
         <input value={output} onChange={(e) => setOutput(e.target.value)} />
       </label>
       <button onClick={() => void startExport()} disabled={!output}>
-        Exportar
+        {t("export")}
       </button>
       {job && (
         <div role="status" aria-live="polite">
-          <progress max={1} value={job.progress} aria-label="Progreso de exportación" /> {job.status}
+          <progress max={1} value={job.progress} aria-label={t("progress")} /> {job.status}
           {job.error ? `: ${job.error}` : ""}
-          {job.status === "running" && <button onClick={() => void api.cancelExport(job.id)}>Cancelar</button>}
+          {job.status === "running" && <button onClick={() => void api.cancelExport(job.id)}>{t("cancel")}</button>}
         </div>
       )}
+      <ToolsPanel selectedClip={selectedClip} onTimeline={setTimeline} onError={onError} />
     </section>
   );
 }

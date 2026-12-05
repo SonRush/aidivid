@@ -67,3 +67,11 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** FCPXML: se exporta un subconjunto (clips conectados a un hueco); no se exportan efectos, transiciones ni subtítulos, y no se probó la apertura en DaVinci Resolve/Final Cut (solo ida y vuelta propia). EDL: solo cortes `C`, sin transiciones ni velocidad variable, base de tiempo entera.
 - **[PENDIENTE]** El cliente MCP real (Claude Desktop, etc.) no se configuró: AIDivid no escribe configuraciones ajenas; tendrás que añadir a mano `aidivid mcp --project <carpeta>` al cliente que uses. Tampoco se probó contra un cliente MCP real, solo contra el protocolo JSON-RPC por stdio.
 - **[PENDIENTE]** La UI no tiene botones de importar/exportar EDL/FCPXML ni de QC (solo API).
+
+### Fase 9 — Endurecimiento y calidad
+- **Hecho:** UI con i18n ES/EN (selector, guardado en `localStorage`, `lang` del documento) y un panel de **Herramientas** (QC, descargar EDL/FCPXML/OTIO, proponer quitar silencios con pantalla de revisión y «Aplicar» como transacción única); e2e con auditoría **axe** (WCAG 2 A/AA) en dos estados y cambio de idioma; fuzzing con Hypothesis de captions, EDL, FCPXML, `.cube`, llamadas de herramientas, registros de ffmpeg, efectos, comandos arbitrarios/hostiles y OTIO (ninguno falla con excepciones fuera del dominio); modelo de amenazas revisado (16 mitigadas, T-21/T-22 nuevas); documentación Diátaxis en `docs/`.
+- **[PENDIENTE]** Axe solo cubre la página principal con una sesión de edición; faltan contraste en modo oscuro y navegación íntegra por teclado de la línea de tiempo (mover/recortar clips con teclado).
+- **[PENDIENTE]** UI: sin controles para efectos/fotogramas clave/LUT/audio/subtítulos, ni importación de EDL/FCPXML, grabación o multicámara (solo API). Falta el editor de curvas Bézier.
+- **[PENDIENTE]** Fuzzing continuo (OSS-Fuzz/atheris) y fuzzing de ffmpeg con medios malformados: las pruebas actuales son de propiedades (Hypothesis) sobre analizadores propios.
+- **[PENDIENTE]** Revisión humana de seguridad (pentest de la API local y del lanzador) y revisión cruzada del contrato OpenAPI.
+- **[PENDIENTE]** Traducciones revisadas por un hablante nativo de inglés (las del inglés las escribí yo).
