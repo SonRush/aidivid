@@ -7,7 +7,7 @@ Prob./Impacto: B = bajo · M = medio · A = alto. Se revisa en cada cierre de fa
 | R-1 | Sincronía A/V del preview en navegador | M | A | *Spike* en Fase 1; plan B de proxies por segmentos | 1, 3 | abierto |
 | R-2 | Alcance enorme | A | A | MoSCoW, módulos opcionales, *Won't (v1)* | todas | abierto |
 | R-3 | Licencias de FFmpeg/modelos incompatibles | M | A | Auditoría en Fase 1; FFmpeg externo; manifiesto con licencias | 1 | abierto |
-| R-4 | Sin GPU → IA lenta | A | M | Degradar a CPU, modelos pequeños, `doctor` honesto | 5, 6 | abierto |
+| R-4 | Sin GPU → IA lenta | A | M | Degradar a CPU, modelos pequeños, `doctor` honesto (spike: Whisper base int8 en CPU = 14,7× tiempo real, ADR-0006) | 5, 6 | mitigado en parte |
 | R-5 | Lanzador frágil en Windows sin `.exe` | M | A | *Spike* + prueba en máquina limpia | 1, 2 | abierto |
 | R-6 | Superficie de ataque de la API local | M | A | Token, Host/Origin, fuzzing, modelo de amenazas | 2, 9 | abierto |
 | R-7 | Medios maliciosos (parsers) | M | A | Proceso aislado, límites, fuzzing | 3 | abierto |

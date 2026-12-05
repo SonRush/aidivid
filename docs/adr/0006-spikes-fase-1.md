@@ -1,6 +1,6 @@
 # ADR-0006 — Resultados de los *spikes* de la Fase 1
 
-- **Estado:** aceptada (parcial: 2 de 4 spikes medidos; 2 pendientes con motivo)
+- **Estado:** aceptada (3 de 4 spikes medidos; (a) pendiente con motivo)
 - **Fecha:** 2026-12-05
 
 ## Contexto
@@ -23,9 +23,14 @@ Prueba: `git clone` del repositorio público y `./aidivid.ps1 doctor` con `uv ru
 ### (a) Previsualización A/V sincronizada en el navegador — **pendiente**
 Motivo: requiere un servidor con *range requests* y medición en el navegador; se diseña y mide al comienzo de la Fase 2 (servidor ya disponible) en vez de improvisar uno desechable. R-1 sigue **abierto**; plan B: proxies por segmentos.
 
-### (c) Transcripción local con faster-whisper en CPU — **pendiente**
-Motivo: requiere instalar `faster-whisper` y **descargar pesos de modelo** (red, cientos de MB). No se hace sin tu aprobación explícita. Se mide en la Fase 5 con el artefacto en el manifiesto; mientras tanto R-4 sigue **abierto**.
+### (c) Transcripción local con faster-whisper en CPU — **medido, viable**
+Prueba (con tu autorización de descarga): `faster-whisper` 1.2.1 en un entorno aislado fuera del repositorio, modelo `Systran/faster-whisper-base` (139 MB, MIT) desde Hugging Face, `int8` en CPU (Ryzen 7 5800X), audio inglés de 10,7 s sintetizado con la voz del sistema.
+- **WER = 0,0** sobre la frase de referencia (muestra mínima, no un benchmark; el conjunto de evaluación real se fija en la Fase 5).
+- **14,7× tiempo real** en CPU con VAD activado; transcripción de 10,7 s en 0,73 s.
+- Tras descargar el modelo, funciona **sin red** (la ejecución usa la caché local).
+- **Hallazgo de dependencias:** `faster-whisper` no limita la versión de `av`; `av` 19 rompió `decode_audio` (`metadata_errors`). Se resolvió con `av<17`. Confirma que `uv.lock` y la CI de dependencias son obligatorios, y que la Fase 5 debe fijar `av`.
+- El modelo es un artefacto externo: entrará en `tools/manifest.toml` con URL, SHA-256 y licencia (la descarga solo se hizo para este spike, en el directorio temporal de la sesión).
 
 ## Consecuencias
-- El criterio "los 4 spikes tienen ADR con datos" **no está cumplido**: (a) y (c) se aplazan de forma explícita, con motivo y fase.
+- El criterio "los 4 spikes tienen ADR con datos" **no está cumplido del todo**: (a) se aplaza de forma explícita al inicio de la Fase 2. (d) falta repetirlo en un Windows limpio.
 - Se actualiza `docs/risks.md` con el hallazgo del codificador H.264 (R-14).
