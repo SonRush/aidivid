@@ -21,9 +21,10 @@ F-07,Must,docs/acceptance-criteria.md#f-07,tests/unit/test_phase4_core.py + test
 F-09,Must,docs/acceptance-criteria.md#f-09,tests/render/test_phase4_render.py::test_lut_identity_is_neutral_and_inverse_is_not,verified
 F-11,Must,docs/acceptance-criteria.md#f-11,tests/render/test_phase4_render.py::test_loudness_normalization_hits_target + test_ducking_lowers_music_under_voice,verified
 F-12,Must,docs/acceptance-criteria.md#f-12,tests/render/test_phase4_render.py::test_burned_captions_change_pixels_only_inside_their_window,verified
-F-13,Must,docs/acceptance-criteria.md#f-13,tests/ai/eval (Fase 5),pending
-F-14,Must,docs/acceptance-criteria.md#f-14,tests/ai (Fase 5),pending
-F-15,Must,docs/acceptance-criteria.md#f-15,tests/ai + e2e (Fase 5),pending
+F-13,Must,docs/acceptance-criteria.md#f-13,tests/ai/test_ai_core.py::test_wer_and_cut_precision + test_fillers_and_transcription_with_fake_provider (WER con modelo real pendiente),partial
+F-14,Must,docs/acceptance-criteria.md#f-14,tests/ai/test_ai_core.py::test_detect_silences_on_real_media + test_ai_api.py::test_silence_proposal_review_apply_and_single_undo,verified
+F-15,Must,docs/acceptance-criteria.md#f-15,tests/ai/test_ai_api.py (propuesta revisable; planificador de auto-edición y pantalla de revisión pendientes),partial
 NF-01,Must,docs/adr/0007-servidor-local-y-sesion.md,tests/security/test_server_security.py,verified
 F-02-esquema,Must,src/aidivid/core/project.schema.json,tests/contract/test_contracts.py::test_invalid_projects_are_rejected,verified
 NF-05,Must,docs/adr/0008-timeline-comandos-y-render.md,tests/integration/test_editing_api.py::test_crash_recovery_replays_journal,verified
+F-16,Should,docs/adr/0009-ia-local-y-artefactos.md,tests/ai/test_ai_core.py::test_parser_rejects_everything_outside_the_allowlist + inyección,verified

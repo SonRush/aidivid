@@ -88,3 +88,16 @@ def sample_video(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def sample_audio(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("media") / "tone.wav"
     return _generate(out, "-f", "lavfi", "-i", "sine=frequency=330:duration=1")
+
+
+@pytest.fixture(scope="session")
+def speech_gaps_video(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Vídeo de 5 s: tono 0-1 s, silencio 1-3 s, tono 3-5 s (para detectar silencios)."""
+    out = tmp_path_factory.mktemp("media") / "gaps.mp4"
+    return _generate(
+        out,
+        "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=25:duration=5",
+        "-f", "lavfi", "-i",
+        "aevalsrc='if(between(t,1,3),0,0.5*sin(2*PI*440*t))':s=48000:d=5",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+    )  # fmt: skip

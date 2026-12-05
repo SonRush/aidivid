@@ -1,0 +1,161 @@
+"""Rutas de IA local: propuestas revisables (F-13…F-16). Sin modelo instalado devuelven 503."""
+
+from __future__ import annotations
+
+import json
+from collections import OrderedDict
+from pathlib import Path
+
+from fastapi import FastAPI
+
+from aidivid.ai.copilot import plan_with_llm
+from aidivid.ai.device import detect_device
+from aidivid.ai.proposals import Proposal, make_proposal
+from aidivid.ai.providers import LLM, AIUnavailableError, Transcriber, to_srt, to_vtt
+from aidivid.ai.silence import SilenceError, cut_commands, detect_silences, filler_intervals
+from aidivid.core.errors import AIDividError
+from aidivid.core.timeline import timeline_to_dict
+from aidivid.media.tools import ToolMissingError, find_tool
+from aidivid.server.models import (
+    AIStatus,
+    CommandIn,
+    CopilotIn,
+    FillerProposalIn,
+    ProposalOut,
+    SegmentOut,
+    SilenceProposalIn,
+    TimelineOut,
+    TranscribeIn,
+    TranscriptOut,
+)
+from aidivid.server.problems import ApiError
+from aidivid.server.security import Authed
+from aidivid.server.service import ProjectService
+
+MAX_PROPOSALS = 20
+
+
+def _out(p: Proposal) -> ProposalOut:
+    return ProposalOut(
+        id=p.id,
+        kind=p.kind,
+        title=p.title,
+        commands=[CommandIn(op=c.op, args=dict(c.args)) for c in p.commands],
+        duration_before=p.duration_before,
+        duration_after=p.duration_after,
+        saved_frames=p.saved_frames,
+    )
+
+
+def install_ai_routes(
+    app: FastAPI,
+    service: ProjectService,
+    transcriber: Transcriber | None,
+    llm: LLM | None,
+) -> None:
+    proposals: OrderedDict[str, Proposal] = OrderedDict()
+
+    def remember(p: Proposal) -> ProposalOut:
+        proposals[p.id] = p
+        while len(proposals) > MAX_PROPOSALS:
+            proposals.popitem(last=False)
+        return _out(p)
+
+    def need_transcriber() -> Transcriber:
+        if transcriber is None:
+            raise ApiError(503, "Sin modelo de transcripción", "Instala el extra 'ai' y el modelo")
+        return transcriber
+
+    def propose(kind: str, title: str, commands: list) -> ProposalOut:  # type: ignore[type-arg]
+        timeline = service.timeline()[0]
+        try:
+            return remember(make_proposal(kind, title, timeline, commands))
+        except AIDividError as exc:
+            raise ApiError(422, "Propuesta no válida", str(exc)) from exc
+
+    @app.get("/v1/ai/status", operation_id="getAIStatus")
+    def ai_status(_: Authed) -> AIStatus:
+        device = detect_device()
+        return AIStatus(
+            transcriber=transcriber is not None,
+            llm=llm is not None,
+            device=device.kind,
+            detail=device.detail,
+        )
+
+    @app.post("/v1/ai/transcriptions", operation_id="transcribeMedia")
+    def transcribe(body: TranscribeIn, _: Authed) -> TranscriptOut:
+        engine = need_transcriber()
+        ref = service.media(body.media_id)
+        try:
+            segments = engine.transcribe(Path(ref.path), body.language)
+        except AIUnavailableError as exc:
+            raise ApiError(503, "IA no disponible", str(exc)) from exc
+        return TranscriptOut(
+            segments=[SegmentOut(text=s.text, start=s.start, end=s.end) for s in segments],
+            srt=to_srt(segments),
+            vtt=to_vtt(segments),
+        )
+
+    @app.post("/v1/ai/silence-proposals", operation_id="proposeSilenceCuts", status_code=201)
+    def silence(body: SilenceProposalIn, _: Authed) -> ProposalOut:
+        timeline = service.timeline()[0]
+        try:
+            clip = timeline.find_clip(body.clip_id)[1]
+            ref = service.media(clip.media_id)
+            found = detect_silences(
+                find_tool("ffmpeg"), ref.path, body.threshold_db, body.min_silence_s, ref.duration_s
+            )
+            commands = cut_commands(timeline, clip.id, found, keep_s=body.keep_s)
+        except ToolMissingError as exc:
+            raise ApiError(503, "Falta ffmpeg", str(exc)) from exc
+        except SilenceError as exc:
+            raise ApiError(422, "No se pudo analizar", str(exc)) from exc
+        except AIDividError as exc:
+            raise ApiError(422, "Clip no válido", str(exc)) from exc
+        return propose("silence", "Quitar silencios", commands)
+
+    @app.post("/v1/ai/filler-proposals", operation_id="proposeFillerCuts", status_code=201)
+    def fillers(body: FillerProposalIn, _: Authed) -> ProposalOut:
+        engine = need_transcriber()
+        timeline = service.timeline()[0]
+        try:
+            clip = timeline.find_clip(body.clip_id)[1]
+            ref = service.media(clip.media_id)
+            segments = engine.transcribe(Path(ref.path), body.language)
+            words = [w for s in segments for w in s.words]
+            commands = cut_commands(timeline, clip.id, filler_intervals(words), keep_s=0.0)
+        except AIUnavailableError as exc:
+            raise ApiError(503, "IA no disponible", str(exc)) from exc
+        except AIDividError as exc:
+            raise ApiError(422, "Clip no válido", str(exc)) from exc
+        return propose("fillers", "Quitar muletillas", commands)
+
+    @app.post("/v1/ai/copilot", operation_id="askCopilot", status_code=201)
+    def copilot(body: CopilotIn, _: Authed) -> ProposalOut:
+        if llm is None:
+            raise ApiError(503, "Sin modelo de lenguaje", "Configura un LLM local")
+        timeline = service.timeline()[0]
+        context = json.dumps(timeline_to_dict(timeline), ensure_ascii=False)
+        try:
+            return remember(plan_with_llm(llm, timeline, body.request, context))
+        except AIDividError as exc:
+            raise ApiError(422, "El copiloto no produjo una propuesta válida", str(exc)) from exc
+
+    @app.get("/v1/ai/proposals/{proposal_id}", operation_id="getProposal")
+    def get_proposal(proposal_id: str, _: Authed) -> ProposalOut:
+        found = proposals.get(proposal_id)
+        if found is None:
+            raise ApiError(404, "No existe", "Propuesta no encontrada o caducada")
+        return _out(found)
+
+    @app.post("/v1/ai/proposals/{proposal_id}/apply", operation_id="applyProposal")
+    def apply(proposal_id: str, _: Authed) -> TimelineOut:
+        found = proposals.pop(proposal_id, None)
+        if found is None:
+            raise ApiError(404, "No existe", "Propuesta no encontrada o caducada")
+        service.apply_proposal(found)
+        timeline, can_undo, can_redo = service.timeline()
+        return TimelineOut.model_validate(
+            {**timeline_to_dict(timeline), "can_undo": can_undo, "can_redo": can_redo}
+        )

@@ -57,7 +57,7 @@ NETWORK_MODULES = frozenset(
     }
 )
 # Rutas (relativas a src/aidivid) con permiso de red documentado en un ADR.
-NETWORK_ALLOWLIST: tuple[str, ...] = ("server/",)
+NETWORK_ALLOWLIST: tuple[str, ...] = ("server/", "ai/artifacts.py")
 
 BINARY_SUFFIXES = frozenset(
     {".exe", ".dll", ".msi", ".so", ".dylib", ".pyd", ".bin", ".whl", ".dmg", ".appimage", ".deb"}

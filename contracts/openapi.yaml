@@ -317,6 +317,124 @@ paths:
               schema: { $ref: "#/components/schemas/Export" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /v1/ai/status:
+    get:
+      operationId: getAIStatus
+      summary: Qué proveedores de IA hay disponibles y el dispositivo detectado
+      responses:
+        "200":
+          description: Estado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AIStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/ai/transcriptions:
+    post:
+      operationId: transcribeMedia
+      summary: Transcribe un medio con el modelo local (F-13)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TranscribeIn" }
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transcript" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/silence-proposals:
+    post:
+      operationId: proposeSilenceCuts
+      summary: Propone quitar silencios de un clip (F-14); no modifica nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SilenceProposalIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/filler-proposals:
+    post:
+      operationId: proposeFillerCuts
+      summary: Propone quitar muletillas de un clip (F-14)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FillerProposalIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/copilot:
+    post:
+      operationId: askCopilot
+      summary: El copiloto devuelve una propuesta revisable (F-16)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CopilotIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/proposals/{proposal_id}:
+    get:
+      operationId: getProposal
+      summary: Consulta una propuesta pendiente de revisión
+      parameters:
+        - name: proposal_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Propuesta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/ai/proposals/{proposal_id}/apply:
+    post:
+      operationId: applyProposal
+      summary: Aplica la propuesta revisada como UNA transacción deshacible
+      parameters:
+        - name: proposal_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
 components:
   securitySchemes:
     bearerAuth:
@@ -355,12 +473,83 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: La función necesita un modelo o proveedor que no está instalado
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Invalid:
       description: Entrada inválida o medio no soportado
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    AIStatus:
+      type: object
+      required: [transcriber, llm, device, detail]
+      properties:
+        transcriber: { type: boolean }
+        llm: { type: boolean }
+        device: { type: string }
+        detail: { type: string }
+    SilenceProposalIn:
+      type: object
+      additionalProperties: false
+      required: [clip_id]
+      properties:
+        clip_id: { type: string, minLength: 1 }
+        threshold_db: { type: number, minimum: -90, maximum: -10, default: -35 }
+        min_silence_s: { type: number, minimum: 0.1, maximum: 30, default: 0.5 }
+        keep_s: { type: number, minimum: 0, maximum: 2, default: 0.15 }
+    FillerProposalIn:
+      type: object
+      additionalProperties: false
+      required: [clip_id]
+      properties:
+        clip_id: { type: string, minLength: 1 }
+        language: { type: [string, "null"], maxLength: 10 }
+    TranscribeIn:
+      type: object
+      additionalProperties: false
+      required: [media_id]
+      properties:
+        media_id: { type: string, minLength: 1 }
+        language: { type: [string, "null"], maxLength: 10 }
+    CopilotIn:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { type: string, minLength: 1, maxLength: 1000 }
+    Segment:
+      type: object
+      required: [text, start, end]
+      properties:
+        text: { type: string }
+        start: { type: number }
+        end: { type: number }
+    Transcript:
+      type: object
+      required: [segments, srt, vtt]
+      properties:
+        segments:
+          type: array
+          items: { $ref: "#/components/schemas/Segment" }
+        srt: { type: string }
+        vtt: { type: string }
+    Proposal:
+      type: object
+      required: [id, kind, title, commands, duration_before, duration_after, saved_frames]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        title: { type: string }
+        commands:
+          type: array
+          items: { $ref: "#/components/schemas/Command" }
+        duration_before: { type: integer }
+        duration_after: { type: integer }
+        saved_frames: { type: integer }
     Health:
       type: object
       additionalProperties: false

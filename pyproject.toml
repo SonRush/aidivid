@@ -25,6 +25,9 @@ dependencies = [
   "opentimelineio>=0.18.1",
 ]
 
+[project.optional-dependencies]
+ai = ["faster-whisper>=1.1"]
+
 [project.scripts]
 aidivid = "aidivid.cli:main"
 
@@ -61,6 +64,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0917"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/aidivid/server/app.py" = ["PLR0915"]
+"src/aidivid/server/ai_routes.py" = ["PLR0915"]
 "src/aidivid/render/profiles.py" = ["E501"]
 "tests/**" = ["S101", "S603", "S607", "PLR0913", "E501"]
 
@@ -71,7 +75,7 @@ files = ["src", "tests"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["opentimelineio", "opentimelineio.*"]
+module = ["opentimelineio", "opentimelineio.*", "faster_whisper", "faster_whisper.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

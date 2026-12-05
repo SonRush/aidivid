@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from aidivid.ai.proposals import Proposal, apply_proposal
 from aidivid.color.cube import NAME_RE, LutError, validate_cube
 from aidivid.core.commands import Command, CommandStack, command_from_dict
 from aidivid.core.errors import AIDividError, ProjectError
@@ -144,6 +145,17 @@ class ProjectService:
             except AIDividError as exc:
                 raise ApiError(422, "Edición no válida", str(exc)) from exc
             self._journal({"transaction": [c.to_dict() for c in commands]})
+
+    def apply_proposal(self, proposal: Proposal) -> None:
+        """Aplica una propuesta de IA revisada como una sola transacción deshacible."""
+        with self._lock:
+            self._require()
+            try:
+                apply_proposal(self._stack, proposal)
+            except AIDividError as exc:
+                raise ApiError(409, "Propuesta no aplicable", str(exc)) from exc
+            self._journal({"transaction": [c.to_dict() for c in proposal.commands]})
+            log_event("ai.proposal.applied", kind=proposal.kind, commands=len(proposal.commands))
 
     def _check_media(self, command: Command) -> None:
         if command.op == "insert_clip":

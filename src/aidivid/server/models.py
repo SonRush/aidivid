@@ -136,3 +136,53 @@ class ExportOut(_Strict):
     error: str | None = None
     encoder: str | None = None
     duration_s: float | None = None
+
+
+class SilenceProposalIn(_Strict):
+    clip_id: str = Field(min_length=1)
+    threshold_db: float = Field(default=-35.0, ge=-90, le=-10)
+    min_silence_s: float = Field(default=0.5, ge=0.1, le=30)
+    keep_s: float = Field(default=0.15, ge=0, le=2)
+
+
+class FillerProposalIn(_Strict):
+    clip_id: str = Field(min_length=1)
+    language: str | None = Field(default=None, max_length=10)
+
+
+class TranscribeIn(_Strict):
+    media_id: str = Field(min_length=1)
+    language: str | None = Field(default=None, max_length=10)
+
+
+class CopilotIn(_Strict):
+    request: str = Field(min_length=1, max_length=1000)
+
+
+class SegmentOut(_Strict):
+    text: str
+    start: float
+    end: float
+
+
+class TranscriptOut(_Strict):
+    segments: list[SegmentOut]
+    srt: str
+    vtt: str
+
+
+class ProposalOut(_Strict):
+    id: str
+    kind: str
+    title: str
+    commands: list[CommandIn]
+    duration_before: int
+    duration_after: int
+    saved_frames: int
+
+
+class AIStatus(_Strict):
+    transcriber: bool
+    llm: bool
+    device: str
+    detail: str

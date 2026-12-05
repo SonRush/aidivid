@@ -12,10 +12,12 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from aidivid import __version__
+from aidivid.ai.providers import LLM, Transcriber
 from aidivid.core.project import MediaRef
 from aidivid.core.timeline import Timeline, timeline_to_dict
 from aidivid.media.tools import ToolMissingError
 from aidivid.render.profiles import PROFILES, available_encoders, candidate_encoders
+from aidivid.server.ai_routes import install_ai_routes
 from aidivid.server.exports import ExportJob, ExportManager
 from aidivid.server.models import (
     CommandIn,
@@ -102,7 +104,13 @@ def _check_output(body: CreateExport, extension: str) -> Path:
     return out
 
 
-def create_app(token: str, ui_dir: Path | None = None) -> FastAPI:
+def create_app(
+    token: str,
+    ui_dir: Path | None = None,
+    *,
+    transcriber: Transcriber | None = None,
+    llm: LLM | None = None,
+) -> FastAPI:
     """Crea la aplicación con su token efímero y, opcionalmente, la UI compilada."""
     exports = ExportManager()
 
@@ -124,6 +132,7 @@ def create_app(token: str, ui_dir: Path | None = None) -> FastAPI:
     app.middleware("http")(security_middleware)
     install_handlers(app)
     service: ProjectService = app.state.service
+    install_ai_routes(app, service, transcriber, llm)
     app.state.exports = exports
 
     @app.get("/health", operation_id="getHealth", response_model=Health)

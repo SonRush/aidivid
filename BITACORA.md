@@ -37,3 +37,13 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** UI: no hay controles para efectos, fotogramas clave, LUT, audio ni subtítulos; todo es accesible por la API de comandos. Falta el editor de curvas.
 - **[PENDIENTE]** Fuentes de subtítulos: se usa «Arial» y, si falta, lo que resuelva libass/fontconfig; no se incluyen fuentes (evita binarios y problemas de licencia).
 - **[PENDIENTE]** La prueba SSIM contra referencia externa para LUT se sustituyó por diferencia de píxeles (identidad ≈ base; inversa ≫ base).
+
+### Fase 5 — Fundación de IA local (completada con reservas importantes)
+- **Hecho:** protocolos `Transcriber`/`LLM` + adaptador opcional de faster-whisper (extra `ai`); gestor de artefactos (confirmación explícita, https, tamaño + SHA-256, `.part`, sin redirecciones a otro esquema) probado contra un servidor HTTP local; detección de dispositivo; SRT/VTT desde transcripción; **quitar silencios** (ffmpeg `silencedetect`, corte con respiro) y **muletillas** (por marcas de palabra) como `Proposal`; propuestas con huella del estado (caducan si el proyecto cambia) aplicadas como UNA transacción (un Ctrl+Z); copiloto con 5 herramientas, validación estricta, ids asignados por el sistema, datos escapados y corpus de inyección; WER y precisión/exhaustividad de cortes; rutas `/v1/ai/*` (503 si falta proveedor); ADR-0009.
+- **[AUTORIZACIÓN]** Descargar un modelo de transcripción (faster-whisper «small»/«medium») y cualquier LLM local: **no se descargó nada**. La API aún no expone la descarga; cuando quieras, `ArtifactStore.fetch(..., confirmed=True)` ya está listo (falta añadir las entradas de modelos a `tools/manifest.toml` con su SHA-256, que debes aprobar).
+- **[AUTORIZACIÓN]** Instalar el extra `ai` (`uv sync --extra ai`) arrastra PyAV/CTranslate2; solo se resolvió el `uv.lock`.
+- **[PENDIENTE]** WER real (F-13): sin modelo no hay medida; la línea base de WER por idioma queda por registrar (la función `wer` ya está probada).
+- **[PENDIENTE]** F-15 completo: falta el planificador de auto-edición (cortes + zooms + capítulos a partir de transcripción y estilo) y la pantalla de revisión en la UI; hoy la revisión se hace por la API (`GET /v1/ai/proposals/{id}`).
+- **[PENDIENTE]** Copiloto con un LLM real (Ollama/llama.cpp): solo hay el protocolo y pruebas con un LLM guionizado. El corte de silencios opera clip a clip; los clips enlazados en otras pistas no se recortan solos.
+- **[PENDIENTE]** Detección de dispositivo solo distingue CUDA/CPU (sin DirectML/ROCm). `doctor` aún no informa del estado de la IA.
+- **[PENDIENTE]** Job de CI «IA» con evaluación de regresión (necesita modelos descargados).
