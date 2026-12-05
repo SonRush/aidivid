@@ -123,4 +123,5 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 
 ### 2026-12-05 — Módulos de IA expuestos en la API
 - `ai/toolbox.py` carga CLIP, Demucs, U²-Net, Piper y Whisper desde `--models-dir`; rutas en `server/tools_routes.py`; contrato actualizado. Verificado: 330 pruebas, ruff, mypy, import-linter; carga real de los 5 modelos OK.
-- Pendiente: controles en la UI; evaluar calidad con medios reales.
+- UI: `AIPanel.tsx` con los cuatro controles (primer diseño, a iterar). e2e + axe pasan.
+- Pendiente: evaluar calidad con medios reales.

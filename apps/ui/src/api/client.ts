@@ -7,6 +7,7 @@ export type ExportJob = components["schemas"]["Export"];
 export type ExportProfile = components["schemas"]["ExportProfile"];
 export type Proposal = components["schemas"]["Proposal"];
 export type QCReport = components["schemas"]["QCReport"];
+export type AIStatus = components["schemas"]["AIStatus"];
 export type InterchangeFile = components["schemas"]["InterchangeFile"];
 
 /** El token vive solo en memoria: se lee del fragmento (#token=...) y se borra de la URL. */
@@ -70,6 +71,17 @@ export const api = {
   proposeSilence: (clipId: string) =>
     call<Proposal>("POST", "/v1/ai/silence-proposals", { clip_id: clipId }),
   applyProposal: (id: string) => call<Timeline>("POST", `/v1/ai/proposals/${id}/apply`),
+  aiStatus: () => call<AIStatus>("GET", "/v1/ai/status"),
+  searchVisual: (mediaId: string, query: string) =>
+    call<{ hits: { seconds: number; score: number }[] }>("POST", "/v1/ai/visual-search", {
+      media_id: mediaId,
+      query,
+    }),
+  separateStems: (mediaId: string) =>
+    call<{ files: string[] }>("POST", "/v1/ai/stems", { media_id: mediaId }),
+  removeBackground: (mediaId: string) =>
+    call<{ files: string[] }>("POST", "/v1/ai/background-removal", { media_id: mediaId }),
+  synthesizeSpeech: (text: string) => call<{ files: string[] }>("POST", "/v1/ai/speech", { text }),
   waveformUrl: (id: string) => `/v1/media/${id}/waveform`,
   thumbnailUrl: (id: string) => `/v1/media/${id}/thumbnail`,
   streamUrl: (id: string) => `/v1/media/${id}/stream`,

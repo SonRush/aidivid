@@ -59,6 +59,19 @@ const es = {
   apply: "Aplicar (un solo Deshacer)",
   discard: "Descartar",
   selectClipFirst: "Selecciona un clip primero",
+  aiTools: "IA local",
+  aiLocalNote: "Todo se procesa en este equipo; los resultados se guardan en la carpeta ai-output del proyecto.",
+  aiNoModel: "Modelo no instalado (inicia con --models-dir)",
+  selectMediaFirst: "Selecciona un medio primero",
+  visualQuery: "Buscar en el video (texto)",
+  visualSearch: "Buscar plano",
+  visualResults: "Momentos encontrados",
+  splitStems: "Separar voz y música",
+  removeBackground: "Quitar fondo (imagen)",
+  speechText: "Texto a voz",
+  makeSpeech: "Generar voz",
+  aiGenerated: "Archivos generados:",
+  importResult: "Importar al proyecto",
 } as const;
 
 type Dict = Record<keyof typeof es, string>;
@@ -119,6 +132,19 @@ const en: Dict = {
   apply: "Apply (single Undo)",
   discard: "Discard",
   selectClipFirst: "Select a clip first",
+  aiTools: "Local AI",
+  aiLocalNote: "Everything runs on this computer; results are saved in the project's ai-output folder.",
+  aiNoModel: "Model not installed (start with --models-dir)",
+  selectMediaFirst: "Select a media item first",
+  visualQuery: "Search the video (text)",
+  visualSearch: "Find shot",
+  visualResults: "Moments found",
+  splitStems: "Split voice and music",
+  removeBackground: "Remove background (image)",
+  speechText: "Text to speech",
+  makeSpeech: "Generate voice",
+  aiGenerated: "Generated files:",
+  importResult: "Import into project",
 };
 
 const DICTS: Record<Lang, Dict> = { es, en };

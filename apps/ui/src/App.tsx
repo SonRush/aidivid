@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api, type Media, type Project } from "./api/client";
+import { AIPanel } from "./AIPanel";
 import { LANGS, useI18n, type Lang } from "./i18n";
 import { TimelineEditor } from "./TimelineEditor";
 
@@ -125,6 +126,17 @@ export function App() {
             ))}
           </ul>
         </section>
+      )}
+
+      {project && (
+        <AIPanel
+          selected={selected}
+          onError={setMessage}
+          onImported={(m) => {
+            setSelected(m);
+            void refresh();
+          }}
+        />
       )}
 
       {project && <TimelineEditor key={project.id} media={media} selectedMedia={selected} onError={setMessage} />}
