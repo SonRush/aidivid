@@ -60,3 +60,10 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **[PENDIENTE]** La captura real de pantalla (`gdigrab`) **no se ejecutó en esta sesión** (las pruebas usan una fuente `lavfi`): probar a mano en Windows con `POST /v1/captures`. Tampoco hay UI de grabación, ni listado de dispositivos `dshow` en la API (solo el *parser*).
 - **[AUTORIZACIÓN]** F-25: no hay endpoint que emita a una URL ni se probó contra un servidor RTMP; transmitir envía vídeo a un tercero y debe pedirse explícitamente. Traducción en vivo: no implementada (necesita modelos).
 - **[PENDIENTE]** Sincronía de clips con `source_in` distinto y de más de 2 minutos de audio (se analizan solo los primeros 120 s).
+
+### Fase 8 — Interoperabilidad, MCP y QC
+- **Hecho:** EDL CMX3600 y FCPXML 1.10 con ida y vuelta (3 frecuencias de fotograma, 2 pistas de vídeo + audio); importación como `Proposal` (los medios se enlazan por nombre); lectura XML con `defusedxml` y pruebas contra bomba de entidades; servidor MCP por stdio con 13 herramientas (comandos validados + lecturas), probado también como proceso real; QC (medios que faltan, negros, saturación); rutas `/v1/interchange/*` y `/v1/qc`; ADR-0010 y capas actualizadas (`mcp` encima de `server`).
+- **[BLOQUEO]** AAF (F-26) no se implementó: no hay biblioteca mantenida con licencia compatible auditada (pyaaf2 es MIT pero está poco mantenida y falta evaluarla). Pendiente de tu decisión.
+- **[PENDIENTE]** FCPXML: se exporta un subconjunto (clips conectados a un hueco); no se exportan efectos, transiciones ni subtítulos, y no se probó la apertura en DaVinci Resolve/Final Cut (solo ida y vuelta propia). EDL: solo cortes `C`, sin transiciones ni velocidad variable, base de tiempo entera.
+- **[PENDIENTE]** El cliente MCP real (Claude Desktop, etc.) no se configuró: AIDivid no escribe configuraciones ajenas; tendrás que añadir a mano `aidivid mcp --project <carpeta>` al cliente que uses. Tampoco se probó contra un cliente MCP real, solo contra el protocolo JSON-RPC por stdio.
+- **[PENDIENTE]** La UI no tiene botones de importar/exportar EDL/FCPXML ni de QC (solo API).

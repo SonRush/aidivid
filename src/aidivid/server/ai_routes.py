@@ -17,13 +17,22 @@ from aidivid.audio.sync import SyncError, decode_mono, estimate_offset
 from aidivid.core.commands import Command
 from aidivid.core.errors import AIDividError
 from aidivid.core.timeline import timeline_to_dict
+from aidivid.interchange.edl import parse_edl, reel_name, timeline_to_edl
+from aidivid.interchange.fcpxml import parse_fcpxml, timeline_to_fcpxml
+from aidivid.interchange.imports import ImportedClip, build_commands
+from aidivid.interchange.otio import timeline_to_otio
+from aidivid.media.qc import check_timeline
 from aidivid.media.tools import ToolMissingError, find_tool
 from aidivid.server.models import (
     AIStatus,
     CommandIn,
     CopilotIn,
     FillerProposalIn,
+    InterchangeImportIn,
+    InterchangeOut,
     ProposalOut,
+    QCIssueOut,
+    QCReport,
     SegmentOut,
     SilenceProposalIn,
     SyncProposalIn,
@@ -170,6 +179,64 @@ def install_ai_routes(
         except AIDividError as exc:
             raise ApiError(422, "No se pudo sincronizar", str(exc)) from exc
         return propose("multicam-sync", "Sincronizar cámaras por audio", commands)
+
+    @app.get("/v1/interchange/{fmt}", operation_id="exportInterchange")
+    def export_interchange(fmt: str, _: Authed) -> InterchangeOut:
+        timeline = service.timeline()[0]
+        project = service.project()
+        media = {m.id: m for m in project.media}
+        names = {m.id: Path(m.path).name for m in project.media}
+        try:
+            if fmt == "edl":
+                text = timeline_to_edl(timeline, names, project.name)
+                return InterchangeOut(format="edl", filename="proyecto.edl", text=text)
+            if fmt == "fcpxml":
+                text = timeline_to_fcpxml(timeline, media, names, project.name,
+                                          project.settings.resolution)  # fmt: skip
+                return InterchangeOut(format="fcpxml", filename="proyecto.fcpxml", text=text)
+            if fmt == "otio":
+                text = timeline_to_otio(timeline, project.name)
+                return InterchangeOut(format="otio", filename="proyecto.otio", text=text)
+        except AIDividError as exc:
+            raise ApiError(422, "No se puede exportar", str(exc)) from exc
+        raise ApiError(404, "Formato desconocido", "Usa edl, fcpxml u otio")
+
+    @app.post("/v1/interchange/import", operation_id="importInterchange", status_code=201)
+    def import_interchange(body: InterchangeImportIn, _: Authed) -> ProposalOut:
+        timeline = service.timeline()[0]
+        project = service.project()
+        resolve: dict[str, str] = {}
+        for m in project.media:
+            name = Path(m.path).name
+            resolve[name] = m.id
+            resolve[m.path] = m.id
+            resolve[reel_name(name)] = m.id
+        try:
+            if body.format == "edl":
+                events = parse_edl(body.text, timeline.fps)
+                clips = [
+                    ImportedClip(e.track_id, e.kind, e.clip_name or e.reel, e.start,
+                                 e.source_in, e.duration)
+                    for e in events
+                ]  # fmt: skip
+            else:
+                clips = parse_fcpxml(body.text, timeline.fps)
+            commands = build_commands(timeline, clips, resolve)
+        except AIDividError as exc:
+            raise ApiError(422, "No se puede importar", str(exc)) from exc
+        return propose("import-" + body.format, "Importar " + body.format.upper(), commands)
+
+    @app.post("/v1/qc", operation_id="runQC")
+    def run_qc(_: Authed) -> QCReport:
+        timeline = service.timeline()[0]
+        media = {m.id: m for m in service.project().media}
+        try:
+            found = check_timeline(timeline, media, find_tool("ffmpeg"))
+        except ToolMissingError as exc:
+            raise ApiError(503, "Falta ffmpeg", str(exc)) from exc
+        issues = [QCIssueOut(severity=i.severity, code=i.code, message=i.message,  # type: ignore[arg-type]
+                             clip_id=i.clip_id) for i in found]  # fmt: skip
+        return QCReport(ok=not any(i.severity == "error" for i in issues), issues=issues)
 
     @app.get("/v1/ai/proposals/{proposal_id}", operation_id="getProposal")
     def get_proposal(proposal_id: str, _: Authed) -> ProposalOut:

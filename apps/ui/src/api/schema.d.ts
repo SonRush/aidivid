@@ -486,10 +486,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/interchange/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporta el timeline como EDL CMX3600, FCPXML 1.10 u OTIO (devuelve el texto) */
+        get: operations["exportInterchange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/interchange/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Importa EDL o FCPXML como una propuesta revisable (los medios se enlazan por nombre) */
+        post: operations["importInterchange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/qc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Control de calidad previo a exportar (medios que faltan, negros, saturación) */
+        post: operations["runQC"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        InterchangeFile: {
+            /** @enum {unknown} */
+            format: "edl" | "fcpxml" | "otio";
+            filename: string;
+            text: string;
+        };
+        InterchangeImport: {
+            /** @enum {unknown} */
+            format: "edl" | "fcpxml";
+            text: string;
+        };
+        QCIssue: {
+            /** @enum {unknown} */
+            severity: "error" | "warning";
+            code: string;
+            message: string;
+            clip_id?: string | null;
+        };
+        QCReport: {
+            ok: boolean;
+            issues: components["schemas"]["QCIssue"][];
+        };
         SyncProposalIn: {
             reference_clip_id: string;
             clip_ids: string[];
@@ -1512,6 +1585,79 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    exportInterchange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                format: "edl" | "fcpxml" | "otio";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contenido del archivo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterchangeFile"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    importInterchange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterchangeImport"];
+            };
+        };
+        responses: {
+            /** @description Propuesta */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    runQC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Informe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QCReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

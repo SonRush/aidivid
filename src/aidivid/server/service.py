@@ -221,6 +221,10 @@ class ProjectService:
         log_event("lut.imported")
         return source.name
 
+    def project(self) -> Project:
+        with self._lock:
+            return self._require()[1]
+
     def folder(self) -> Path:
         with self._lock:
             return self._require()[0]

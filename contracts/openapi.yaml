@@ -489,6 +489,53 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /v1/interchange/{format}:
+    get:
+      operationId: exportInterchange
+      summary: Exporta el timeline como EDL CMX3600, FCPXML 1.10 u OTIO (devuelve el texto)
+      parameters:
+        - name: format
+          in: path
+          required: true
+          schema: { enum: [edl, fcpxml, otio] }
+      responses:
+        "200":
+          description: Contenido del archivo
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterchangeFile" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/interchange/import:
+    post:
+      operationId: importInterchange
+      summary: Importa EDL o FCPXML como una propuesta revisable (los medios se enlazan por nombre)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterchangeImport" }
+      responses:
+        "201":
+          description: Propuesta
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/qc:
+    post:
+      operationId: runQC
+      summary: Control de calidad previo a exportar (medios que faltan, negros, saturación)
+      responses:
+        "200":
+          description: Informe
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QCReport" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
   securitySchemes:
     bearerAuth:
@@ -538,6 +585,36 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    InterchangeFile:
+      type: object
+      required: [format, filename, text]
+      properties:
+        format: { enum: [edl, fcpxml, otio] }
+        filename: { type: string }
+        text: { type: string }
+    InterchangeImport:
+      type: object
+      additionalProperties: false
+      required: [format, text]
+      properties:
+        format: { enum: [edl, fcpxml] }
+        text: { type: string, minLength: 1, maxLength: 20000000 }
+    QCIssue:
+      type: object
+      required: [severity, code, message]
+      properties:
+        severity: { enum: [error, warning] }
+        code: { type: string }
+        message: { type: string }
+        clip_id: { type: [string, "null"] }
+    QCReport:
+      type: object
+      required: [ok, issues]
+      properties:
+        ok: { type: boolean }
+        issues:
+          type: array
+          items: { $ref: "#/components/schemas/QCIssue" }
     SyncProposalIn:
       type: object
       additionalProperties: false

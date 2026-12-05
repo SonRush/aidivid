@@ -22,7 +22,7 @@ tests/{unit,integration,policy}/
 docs/  tools/
 ```
 
-Dependencias solo **hacia abajo** (verificado por `import-linter`, contrato `layers` en `pyproject.toml`): `cli` → `doctor | server | mcp` → `render` → `media | audio | color | ai | interchange` → `core`. `core` no importa nada del proyecto ni hace E/S.
+Dependencias solo **hacia abajo** (verificado por `import-linter`, contrato `layers` en `pyproject.toml`): `cli` → `mcp` → `doctor | server` → `render` → `media | audio | color | ai | interchange` → `core`. `core` no importa nada del proyecto ni hace E/S.
 
 ## Consecuencias
 

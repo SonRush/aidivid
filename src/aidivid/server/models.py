@@ -209,3 +209,26 @@ class CaptureStartIn(_Strict):
 class CaptureOut(_Strict):
     id: str
     status: Literal["recording", "stopped"]
+
+
+class InterchangeOut(_Strict):
+    format: Literal["edl", "fcpxml", "otio"]
+    filename: str
+    text: str
+
+
+class InterchangeImportIn(_Strict):
+    format: Literal["edl", "fcpxml"]
+    text: str = Field(min_length=1, max_length=20_000_000)
+
+
+class QCIssueOut(_Strict):
+    severity: Literal["error", "warning"]
+    code: str
+    message: str
+    clip_id: str | None = None
+
+
+class QCReport(_Strict):
+    ok: bool
+    issues: list[QCIssueOut]

@@ -90,7 +90,7 @@ def build_prompt(request: str, data: str) -> tuple[str, str]:
     return system, user
 
 
-def _check_arg(tool: str, key: str, kind: type, value: object) -> object:
+def check_arg(tool: str, key: str, kind: type, value: object) -> object:
     ok = (
         isinstance(value, bool)
         if kind is bool
@@ -137,7 +137,7 @@ def parse_tool_calls(text: str) -> list[Command]:
         args = call["args"]
         if not isinstance(args, dict) or set(args) - set(spec.args) or spec.required - set(args):
             raise CopilotError(f"argumentos no válidos para {call['tool']}")
-        clean = {k: _check_arg(call["tool"], k, spec.args[k], v) for k, v in args.items()}
+        clean = {k: check_arg(call["tool"], k, spec.args[k], v) for k, v in args.items()}
         commands.append(Command(spec.op, {**clean, **_fresh_ids(spec.op)}))
     return commands
 

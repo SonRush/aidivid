@@ -37,3 +37,6 @@ F-22,Could,docs/requirements.md,(depende de F-17),blocked
 F-23,Could,docs/requirements.md,tests/ai/test_capture_sync.py::test_offset_on_real_media + test_multicam_sync_proposal_via_api,verified
 F-24,Should,docs/requirements.md,tests/ai/test_capture_sync.py::test_recorder_stops_cleanly_and_file_is_playable + test_killed_recording_is_still_recoverable + tests/policy::test_no_global_input_hooks,partial
 F-25,Could,docs/requirements.md,tests/ai/test_capture_sync.py::test_rtmp_validation_redaction_and_args (solo constructor de comando; sin emisión),partial
+F-26,Should,docs/adr/0010-intercambio-y-mcp.md,tests/interchange/test_interchange.py (EDL y FCPXML ida y vuelta; AAF no soportado),partial
+F-27,Should,docs/adr/0010-intercambio-y-mcp.md,tests/interchange/test_mcp_qc_api.py,verified
+F-28,Could,docs/adr/0010-intercambio-y-mcp.md,tests/interchange/test_mcp_qc_api.py::test_qc_detects_missing_black_and_clipping,verified

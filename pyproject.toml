@@ -24,6 +24,7 @@ dependencies = [
   "jsonschema>=4.23",
   "opentimelineio>=0.18.1",
   "numpy>=2.0",
+  "defusedxml>=0.7",
 ]
 
 [project.optional-dependencies]
@@ -103,7 +104,8 @@ name = "Capas de AIDivid"
 type = "layers"
 layers = [
   "aidivid.cli",
-  "aidivid.doctor | aidivid.server | aidivid.mcp",
+  "aidivid.mcp",
+  "aidivid.doctor | aidivid.server",
   "aidivid.render",
   "aidivid.media | aidivid.audio | aidivid.capture | aidivid.color | aidivid.ai | aidivid.interchange | aidivid.storage | aidivid.obs",
   "aidivid.core",

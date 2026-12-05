@@ -27,6 +27,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--no-browser", action="store_true", help="no abrir el navegador")
     run.add_argument("--ui-dir", type=Path, default=None, help="carpeta de la UI compilada")
 
+    mcp = sub.add_parser(
+        "mcp", help="servidor MCP por stdio para agentes (opera sobre un proyecto)"
+    )
+    mcp.add_argument("--project", type=Path, required=True, help="carpeta del proyecto existente")
+
     sub.add_parser("version", help="muestra la version")
     return parser
 
@@ -59,6 +64,21 @@ def _run(port: int, *, open_browser: bool, ui_dir: Path | None) -> int:
     return 0
 
 
+def _mcp(project: Path) -> int:
+    from aidivid.mcp.server import McpServer  # noqa: PLC0415
+    from aidivid.server.problems import ApiError  # noqa: PLC0415
+    from aidivid.server.service import ProjectService  # noqa: PLC0415
+
+    service = ProjectService()
+    try:
+        service.open(str(project))
+    except ApiError as exc:
+        print(f"No se pudo abrir el proyecto: {exc.detail or exc.title}", file=sys.stderr)  # noqa: T201
+        return 1
+    McpServer(service).serve(sys.stdin, sys.stdout)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Punto de entrada. Devuelve el código de salida del proceso."""
     _configure_output()
@@ -70,6 +90,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         checks = run_checks()
         print(render_json(checks) if args.json else render_text(checks))  # noqa: T201
         return exit_code(checks)
+    if args.command == "mcp":
+        return _mcp(args.project)
     if args.command == "run":
         return _run(args.port, open_browser=not args.no_browser, ui_dir=args.ui_dir)
     return 2  # pragma: no cover - argparse ya exige un subcomando válido
