@@ -95,7 +95,7 @@ Cada pieza heredada se registra en `PROVENANCE.md` con el **SHA-256 del paquete 
 | Arquitectura | Modelo C4 + ADRs (formato MADR) | Diagramas versionados como texto (Mermaid) |
 | Seguridad (proceso) | NIST SSDF (SP 800-218) | Prácticas PO/PS/PW/RV mapeadas a tareas de CI |
 | Seguridad (aplicación) | OWASP ASVS nivel 2 (parcial: API local) + modelado STRIDE | Threat model en Fase 0, revisado cada fase |
-| Cadena de suministro | OpenSSF Scorecard, SLSA nivel 2–3 (procedencia de tarball), SBOM CycloneDX, lockfiles con hash | Gate de CI |
+| Cadena de suministro | SLSA nivel 2–3 (procedencia de tarball), SBOM CycloneDX, lockfiles con hash | Gate de CI |
 | Licencias | SPDX + especificación REUSE | `reuse lint` en CI; auditoría de licencias de dependencias |
 | Versionado | SemVer 2.0 · Conventional Commits · Keep a Changelog | Changelog generado y revisado |
 | Pruebas | Pirámide de pruebas; cobertura por módulo; mutación en el núcleo | Sección 7 |
@@ -211,7 +211,7 @@ Entregables:
 - [ ] `docs/adr/0001-procedencia-y-reutilizacion.md`, `PROVENANCE.md`, `0002-distribucion-sin-exe.md`, `0003-stack.md` (plantilla MADR).
 - [ ] Definición de Hecho (DoD) y de Listo (DoR) en `docs/process.md`.
 - [ ] Herramientas: `uv`, `ruff` (lint + format), `mypy --strict`, `pytest`, `pre-commit`, `import-linter`, `pnpm`, `eslint`, `prettier`, `tsc --noEmit`, `commitlint`.
-- [ ] CI (GitHub Actions) con permisos mínimos, acciones **fijadas por SHA**, jobs: lint, tipos, tests, `reuse`, `gitleaks`, `pip-audit`/`osv-scanner`, `bandit`, `semgrep`, SBOM CycloneDX, OpenSSF Scorecard.
+- [ ] CI (GitHub Actions) con permisos mínimos, acciones **fijadas por SHA**, jobs: lint, tipos, tests, `reuse`, `gitleaks`, `pip-audit`/`osv-scanner`, `bandit`, `semgrep`, SBOM CycloneDX. (Scorecard retirado: la imagen oficial falla y generaba correos; revisar de nuevo más adelante.)
 - [ ] `.editorconfig`, `.gitattributes`, `.gitignore` (sin medios ni modelos).
 
 Criterios de salida:
@@ -399,7 +399,7 @@ Entregables:
 - [ ] Rendimiento: perfilado y optimización con *benchmarks* versionados.
 - [ ] Prueba de instalación limpia en Windows 10, Windows 11 y Linux (VM efímeras en CI o manual documentado).
 
-Criterios de salida: 0 hallazgos altos/críticos abiertos; Scorecard ≥ 8/10; insignia **OpenSSF Best Practices (passing)**.
+Criterios de salida: 0 hallazgos altos/críticos abiertos; insignia **OpenSSF Best Practices (passing)**.
 
 ---
 
