@@ -169,3 +169,18 @@ def test_export_can_be_cancelled_and_cleans_up(sample_video: Path, tmp_path: Pat
         export(plan, PROFILES["mp4-h264"], out, on_progress=progress, cancel=cancel)
     assert not out.exists()
     assert not (tmp_path / "cancelado.mp4.part").exists()
+
+
+def test_build_args_script_option_by_ffmpeg_version(tmp_path: Path) -> None:
+    from aidivid.render.export import build_args  # noqa: PLC0415
+
+    plan = build_plan(_timeline([("a", "V1", 0, 0, 25)]), SETTINGS, {"m": _ref("m", "/x/a.mp4")})
+    profile = PROFILES["mp4-h264"]
+    new = build_args(plan, profile, profile.video[0], tmp_path / "g", tmp_path / "o", "ffmpeg")
+    old = build_args(
+        plan, profile, profile.video[0], tmp_path / "g", tmp_path / "o", "ffmpeg",
+        modern_script_option=False,
+    )  # fmt: skip
+    assert "-/filter_complex" in new
+    assert "-filter_complex_script" in old
+    assert new.count("-protocol_whitelist") == 1

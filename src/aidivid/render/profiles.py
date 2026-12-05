@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess  # nosec B404 - solo ffmpeg con argumentos fijos
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -79,6 +80,22 @@ def available_encoders(ffmpeg: str | None = None) -> frozenset[str]:
         if len(parts) >= 2 and parts[0].startswith("V"):
             names.add(parts[1])
     return frozenset(names)
+
+
+@cache
+def ffmpeg_major(ffmpeg: str | None = None) -> int:
+    """Versión mayor de ffmpeg (0 si no se puede determinar o es una compilación git)."""
+    exe = ffmpeg or find_tool("ffmpeg")
+    done = subprocess.run(  # noqa: S603  # nosec B603 - lista fija, sin shell
+        [exe, "-version"],
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+        stdin=subprocess.DEVNULL,
+    )
+    match = re.search(r"version n?(\d+)\.", done.stdout)
+    return int(match.group(1)) if match else 0
 
 
 def candidate_encoders(

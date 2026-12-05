@@ -77,6 +77,7 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
 
   // Edición: pista, clip, dividir, deshacer/rehacer y exportar.
   await page.getByRole("button", { name: "+ Pista de vídeo" }).click();
+  await expect(page.getByRole("group", { name: /^Pista video/ })).toBeVisible();
   await page.getByRole("button", { name: "Añadir medio seleccionado" }).click();
   const clips = page.getByRole("button", { name: /^Clip clip-/ });
   await expect(clips).toHaveCount(1);

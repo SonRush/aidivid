@@ -14,7 +14,7 @@ from pathlib import Path
 from aidivid.media.tools import find_tool
 from aidivid.render.errors import RenderError
 from aidivid.render.plan import RenderPlan
-from aidivid.render.profiles import Profile, available_encoders, candidate_encoders
+from aidivid.render.profiles import Profile, available_encoders, candidate_encoders, ffmpeg_major
 
 Progress = Callable[[float], None]
 STDERR_LIMIT = 4000
@@ -40,6 +40,8 @@ def build_args(
     script: Path,
     output: Path,
     ffmpeg: str,
+    *,
+    modern_script_option: bool = True,
 ) -> list[str]:
     """Argumentos de ffmpeg; la cadena de filtros va en un archivo (sin límite de línea)."""
     args = [ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-nostats"]
@@ -49,7 +51,9 @@ def build_args(
             args += ["-loop", "1", "-framerate", f"{plan.fps[0]}/{plan.fps[1]}"]
             args += ["-t", f"{item.seconds:.6f}"]
         args += ["-i", item.path]
-    args += ["-filter_complex_script", str(script)]
+    # ffmpeg >= 7 usa `-/filter_complex <archivo>`; `-filter_complex_script` se retiró en la 9.
+    option = "-/filter_complex" if modern_script_option else "-filter_complex_script"
+    args += [option, str(script)]
     args += ["-map", f"[{plan.video_label}]", "-map", f"[{plan.audio_label}]"]
     args += ["-c:v", encoder[0], *encoder[1], *profile.audio, *profile.muxer_args]
     args += ["-r", f"{plan.fps[0]}/{plan.fps[1]}", "-t", f"{plan.duration_s:.6f}"]
@@ -138,7 +142,10 @@ def export(
         script = Path(tmp) / "graph.txt"
         script.write_text(plan.filtergraph, encoding="utf-8")
         for encoder in candidates:
-            args = build_args(plan, profile, encoder, script, part, exe)
+            args = build_args(
+                plan, profile, encoder, script, part, exe,
+                modern_script_option=ffmpeg_major(exe) == 0 or ffmpeg_major(exe) >= 7,
+            )  # fmt: skip
             code, stderr = _run_one(args, plan.duration_s * 1_000_000, on_progress, cancel)
             if cancel.is_set():
                 part.unlink(missing_ok=True)
