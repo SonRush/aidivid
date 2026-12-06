@@ -12,7 +12,9 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from aidivid.ai.providers import AIUnavailableError
+from aidivid.ai.stems import replace_audio
 from aidivid.ai.toolbox import AITools
+from aidivid.media.tools import ToolMissingError, find_tool
 from aidivid.server.models import (
     GeneratedFiles,
     MediaIdIn,
@@ -64,7 +66,23 @@ def install_tools_routes(app: FastAPI, service: ProjectService, tools: AITools) 
         out = _out_dir(service) / f"stems-{_stamp()}"
         out.mkdir()
         try:
-            files = tools.stems.separate(Path(ref.path), out)
+            parts = tools.stems.separate(Path(ref.path), out, voice_and_rest=True)
+            stem = Path(ref.path).stem
+            files = {  # nombres en español: <medio>-voz.wav y <medio>-otros.wav
+                "voz": parts["vocals"].replace(out / f"{stem}-voz.wav"),
+                "otros": parts["rest"].replace(out / f"{stem}-otros.wav"),
+            }
+            if ref.kind == "video":
+                # Videos con solo la voz y con todo menos la voz (misma imagen, sin recodificar).
+                ffmpeg = find_tool("ffmpeg")
+                files["video-solo-voz"] = replace_audio(
+                    ffmpeg, Path(ref.path), files["voz"], out / f"{stem}-solo-voz.mp4"
+                )
+                files["video-sin-voz"] = replace_audio(
+                    ffmpeg, Path(ref.path), files["otros"], out / f"{stem}-sin-voz.mp4"
+                )
+        except ToolMissingError as exc:
+            raise ApiError(503, "Falta ffmpeg", str(exc)) from exc
         except AIUnavailableError as exc:
             raise failed(exc) from exc
         return GeneratedFiles(files=[str(p) for p in files.values()])

@@ -47,7 +47,11 @@ class StemSeparator:
     def sources(self) -> list[str]:
         return list(self._model.sources)
 
-    def separate(self, source: Path, out_dir: Path) -> dict[str, Path]:
+    def separate(
+        self, source: Path, out_dir: Path, *, voice_and_rest: bool = False
+    ) -> dict[str, Path]:
+        """Cuatro pistas (drums, bass, other, vocals) o, con `voice_and_rest`, solo
+        `vocals` y `rest` (todo lo que no es voz: música y efectos)."""
         from demucs.apply import apply_model  # noqa: PLC0415
 
         base = [self._ffmpeg, "-hide_banner", "-v", "error", "-nostdin"]
@@ -67,8 +71,13 @@ class StemSeparator:
             )[0]
         stems = stems * std + mean
         out_dir.mkdir(parents=True, exist_ok=True)
+        named = list(zip(self.sources, stems, strict=True))
+        if voice_and_rest:
+            vocals = next(s for n, s in named if n == "vocals")
+            rest = sum(s for n, s in named if n != "vocals")
+            named = [("vocals", vocals), ("rest", rest)]
         result: dict[str, Path] = {}
-        for name, stem in zip(self.sources, stems, strict=True):
+        for name, stem in named:
             data = stem.clamp(-1, 1).T.contiguous().numpy().astype(np.float32).tobytes()
             target = out_dir / f"{source.stem}-{name}.wav"
             _ffmpeg(
@@ -78,3 +87,16 @@ class StemSeparator:
             )  # fmt: skip
             result[name] = target
         return result
+
+
+def replace_audio(ffmpeg: str, video: Path, audio: Path, output: Path) -> Path:
+    """Copia la imagen de `video` y le pone `audio` en lugar del sonido original (MP4/AAC)."""
+    if output.suffix.lower() != ".mp4":
+        raise AIUnavailableError("el destino debe ser .mp4")
+    _ffmpeg(
+        [ffmpeg, "-hide_banner", "-v", "error", "-nostdin", "-y", "-i", str(video),
+         "-i", str(audio), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "192k", str(output)],
+        timeout=1800.0,
+    )  # fmt: skip
+    return output

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from aidivid.ai.providers import AIUnavailableError
 from aidivid.ai.toolbox import AITools
+from aidivid.media.tools import find_tool
 from aidivid.server.app import create_app
 from tests.conftest import requires_ffmpeg
 
@@ -24,10 +26,16 @@ class FakeSearch:
 
 
 class FakeStems:
-    def separate(self, source: Path, out_dir: Path) -> dict[str, Path]:
-        paths = {name: out_dir / f"{name}.wav" for name in ("drums", "vocals")}
-        for p in paths.values():
-            p.write_bytes(b"RIFF")
+    def separate(
+        self, source: Path, out_dir: Path, *, voice_and_rest: bool = False
+    ) -> dict[str, Path]:
+        names = ("vocals", "rest") if voice_and_rest else ("drums", "vocals")
+        paths = {name: out_dir / f"{name}.wav" for name in names}
+        for p in paths.values():  # audio real, para poder pegarlo al video
+            subprocess.run(
+                [find_tool("ffmpeg"), "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=1", str(p)],
+                check=True, timeout=60,
+            )  # fmt: skip
         return paths
 
 
@@ -103,7 +111,10 @@ def test_media_tools(tmp_path: Path, sample_video: Path) -> None:
     bad = client.post("/v1/ai/visual-search", json={"media_id": media, "query": "falla"})
     assert bad.status_code == 422
     stems = client.post("/v1/ai/stems", json={"media_id": media}).json()["files"]
-    assert len(stems) == 2
+    names = [Path(p).name for p in stems]
+    assert len(stems) == 4  # voz, otros y los dos videos (solo voz / sin voz)
+    assert any(n.endswith("-solo-voz.mp4") for n in names)
+    assert any(n.endswith("-sin-voz.mp4") for n in names)
     assert all(Path(p).is_relative_to(folder / "ai-output") for p in stems)
     cut = client.post("/v1/ai/background-removal", json={"media_id": media}).json()["files"]
     assert Path(cut[0]).suffix == ".png"

@@ -126,3 +126,4 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - UI: `AIPanel.tsx` con los cuatro controles (primer diseño, a iterar). e2e + axe pasan.
 - Pendiente: evaluar calidad con medios reales.
 - Feedback de la UI (primera revisión): subida de archivos desde el equipo (`/v1/media/upload`), fps al crear proyecto, exportar solo con nombre (carpeta `exports/`), ayudas en cada sección, razones visibles de botones desactivados, pista automática al añadir medio, corte en segundos, estado real de Piper.
+- Stems: ahora solo voz y resto (música y efectos) y, para videos, `*-solo-voz.mp4` y `*-sin-voz.mp4` (imagen copiada, audio reemplazado) listos para importar. Pendiente: reemplazar el audio de un clip dentro de la línea de tiempo sin pasar por archivo nuevo.

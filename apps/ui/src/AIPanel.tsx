@@ -21,6 +21,15 @@ function shortName(path: string): string {
   return path.split(BACKSLASH).join("/").split("/").slice(-2).join("/");
 }
 
+/** Texto claro para cada archivo que genera la separación de voz. */
+function fileLabel(path: string): Key | null {
+  if (path.endsWith("-solo-voz.mp4")) return "fileVideoVoice";
+  if (path.endsWith("-sin-voz.mp4")) return "fileVideoRest";
+  if (path.endsWith("-voz.wav")) return "fileVoice";
+  if (path.endsWith("-otros.wav")) return "fileRest";
+  return null;
+}
+
 interface ToolProps {
   id: string;
   title: Key;
@@ -171,6 +180,7 @@ export function AIPanel({ selected, onImported, onError }: Props) {
           <ul>
             {files.map((file) => (
               <li key={file}>
+                {fileLabel(file) ? <strong>{t(fileLabel(file) as Key)}</strong> : null}{" "}
                 <code>{shortName(file)}</code>{" "}
                 <button
                   disabled={busy !== ""}

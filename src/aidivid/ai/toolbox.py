@@ -27,7 +27,9 @@ class VisualSearcher(Protocol):
 
 
 class StemSplitter(Protocol):
-    def separate(self, source: Path, out_dir: Path) -> dict[str, Path]: ...
+    def separate(
+        self, source: Path, out_dir: Path, *, voice_and_rest: bool = False
+    ) -> dict[str, Path]: ...
 
 
 class BackgroundCutter(Protocol):

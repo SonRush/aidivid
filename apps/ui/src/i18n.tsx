@@ -66,7 +66,7 @@ const es = {
   visualQuery: "Qué buscar (en español o inglés)",
   visualSearch: "Buscar en el video seleccionado",
   visualResults: "Momentos encontrados",
-  splitStems: "Separar voz y música del medio seleccionado",
+  splitStems: "Separar voz y resto del medio seleccionado",
   removeBackground: "Quitar fondo de la imagen seleccionada",
   speechText: "Texto que dirá la voz",
   makeSpeech: "Generar audio de voz",
@@ -95,7 +95,7 @@ const es = {
   otioHelp: "OTIO: formato abierto para intercambiar ediciones.",
   silenceHelp: "Propone cortar las pausas del clip seleccionado; lo revisas antes de aplicar.",
   visualHelp: "Escribe qué buscas (ej. «una persona con sombrero») y te dice en qué segundos aparece.",
-  stemsHelp: "Separa el audio en voz, batería, bajo y otros: crea 4 archivos de audio.",
+  stemsHelp: "Separa la voz de todo lo demás (música y efectos). Crea audio de solo voz, audio sin voz y, si es un video, dos videos: uno con solo la voz y otro sin voz. Impórtalos y úsalos en la línea de tiempo.",
   bgHelp: "Quita el fondo de una imagen: crea un PNG con transparencia.",
   speechHelp: "Convierte el texto que escribas aquí en un audio con voz sintética en español (hasta 5000 letras).",
   aiNeedImage: "Selecciona una imagen (no un video)",
@@ -104,6 +104,10 @@ const es = {
   aiNoPiper: "Falta instalar Piper aparte (pip install piper-tts)",
   visualAt: "Aparece hacia el segundo",
   working: "Procesando… (puede tardar un poco)",
+  fileVoice: "Audio: solo la voz",
+  fileRest: "Audio: música y efectos (sin voz)",
+  fileVideoVoice: "Video con solo la voz",
+  fileVideoRest: "Video sin la voz (música y efectos)",
 } as const;
 
 type Dict = Record<keyof typeof es, string>;
@@ -171,7 +175,7 @@ const en: Dict = {
   visualQuery: "What to look for (English or Spanish)",
   visualSearch: "Search the selected video",
   visualResults: "Moments found",
-  splitStems: "Split voice and music of the selected media",
+  splitStems: "Split voice and the rest of the selected media",
   removeBackground: "Remove background of the selected image",
   speechText: "Text the voice will say",
   makeSpeech: "Generate voice audio",
@@ -200,7 +204,7 @@ const en: Dict = {
   otioHelp: "OTIO: open format to exchange edits.",
   silenceHelp: "Proposes cutting the selected clip's pauses; you review before applying.",
   visualHelp: "Type what you look for (e.g. “a person wearing a hat”) and it tells you at which seconds it appears.",
-  stemsHelp: "Splits audio into voice, drums, bass and other: creates 4 audio files.",
+  stemsHelp: "Separates the voice from everything else (music and effects). Creates voice-only audio, audio without voice and, for a video, two videos: one with only the voice and one without it. Import them and use them on the timeline.",
   bgHelp: "Removes the background of an image: creates a PNG with transparency.",
   speechHelp: "Turns the text you type here into audio with a synthetic Spanish voice (up to 5000 letters).",
   aiNeedImage: "Select an image (not a video)",
@@ -209,6 +213,10 @@ const en: Dict = {
   aiNoPiper: "Piper must be installed separately (pip install piper-tts)",
   visualAt: "Appears around second",
   working: "Working… (may take a while)",
+  fileVoice: "Audio: voice only",
+  fileRest: "Audio: music and effects (no voice)",
+  fileVideoVoice: "Video with only the voice",
+  fileVideoRest: "Video without the voice (music and effects)",
 };
 
 const DICTS: Record<Lang, Dict> = { es, en };
