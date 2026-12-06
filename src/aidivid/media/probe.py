@@ -98,6 +98,10 @@ def probe_media(raw_path: str) -> MediaRef:
     audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
     if video is None and audio is None:
         raise MediaError("el archivo no contiene flujos de audio ni vídeo")
+    if video is not None and not (
+        int(video.get("width") or 0) > 0 and int(video.get("height") or 0) > 0
+    ):
+        raise MediaError("la imagen o el vídeo está dañado (sin dimensiones)")
     kind = _kind(data, video is not None)
     duration = data.get("format", {}).get("duration")
     return MediaRef(

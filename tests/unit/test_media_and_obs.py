@@ -83,3 +83,11 @@ def test_json_log_has_no_free_text_paths(tmp_path: Path) -> None:
 def test_default_log_dir_override(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("AIDIVID_LOG_DIR", str(tmp_path))
     assert default_log_dir() == tmp_path
+
+
+@requires_ffmpeg
+def test_probe_rejects_image_without_dimensions(tmp_path: Path) -> None:
+    bad = tmp_path / "vacia.png"
+    bad.write_bytes(b"x")  # ffprobe lo da por una imagen de 0x0
+    with pytest.raises(MediaError, match="dañad"):
+        probe_media(str(bad))

@@ -269,3 +269,25 @@ def test_interchange_export_and_import_via_api(tmp_path: Path, sample_video: Pat
     assert bad.status_code == 422
     unknown = client.post("/v1/interchange/import", json={"format": "fcpxml", "text": "<fcpxml/>"})
     assert unknown.status_code == 422
+
+
+@requires_ffmpeg
+def test_qc_flags_clip_that_runs_past_the_end_of_its_media(
+    tmp_path: Path, sample_video: Path
+) -> None:
+    client = _client()
+    client.post("/v1/projects", json={"folder": str(tmp_path / "p"), "name": "qc"})
+    media = client.post("/v1/media", json={"path": str(sample_video)}).json()
+    frames = round(media["duration_s"] * 30)
+
+    def cmd(op: str, **args: object) -> None:
+        assert client.post("/v1/commands", json={"op": op, "args": args}).status_code == 200
+
+    cmd("add_track", id="V1", kind="video")
+    cmd("insert_clip", id="c1", track_id="V1", media_id=media["id"], start=0, source_in=0,
+        duration=frames)  # fmt: skip
+    cmd("insert_clip", id="c2", track_id="V1", media_id=media["id"], start=frames,
+        source_in=frames * 3, duration=60)  # fmt: skip
+    report = client.post("/v1/qc").json()
+    assert report["ok"] is False
+    assert [i["clip_id"] for i in report["issues"] if i["code"] == "out_of_range"] == ["c2"]

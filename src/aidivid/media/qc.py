@@ -83,6 +83,14 @@ def check_timeline(timeline: Timeline, media: Mapping[str, MediaRef], ffmpeg: st
                 continue
             start = float(Fraction(clip.source_in * fps[1], fps[0]))
             length = float(Fraction(clip.duration * fps[1], fps[0]))
+            end = start + length
+            if ref.kind != "image" and ref.duration_s is not None and end > ref.duration_s + 0.1:
+                message = (
+                    f"El clip {clip.id} pide hasta {end:.1f}s pero el medio dura "
+                    f"{ref.duration_s:.1f}s (fuera de rango)"
+                )
+                issues.append(Issue("error", "out_of_range", message, clip.id))
+                continue
             issues += _clip_issues(
                 clip.id, ref, track.kind == "video", track.muted, start, length, ffmpeg
             )
