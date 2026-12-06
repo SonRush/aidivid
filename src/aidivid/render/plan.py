@@ -7,7 +7,7 @@ Mismo timeline + mismos ajustes + mismos medios => exactamente la misma cadena d
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -207,6 +207,25 @@ def _mix_audio(
     return parts, "outa"
 
 
+def _canvas(timeline: Timeline, resolution: tuple[int, int]) -> tuple[int, int]:
+    """Lienzo vertical (p. ej. 1080x1920) si TODOS los clips de video son reencuadres 9:16.
+
+    Sin esto el recorte vertical saldría como una franja con barras negras en un lienzo 16:9.
+    """
+    videos = [c for t in timeline.tracks if t.kind == "video" for c in t.clips]
+    if not videos:
+        return resolution
+
+    def portrait(clip: Clip) -> bool:
+        return any(
+            e.type == "reframe" and _int_param(e, "aspect_w") < _int_param(e, "aspect_h")
+            for e in clip.effects
+        )
+
+    width, height = resolution
+    return (min(width, height), max(width, height)) if all(map(portrait, videos)) else resolution
+
+
 def build_plan(
     timeline: Timeline,
     settings: Settings,
@@ -215,6 +234,7 @@ def build_plan(
     assets_dir: Path | None = None,
 ) -> RenderPlan:
     """Construye el plan de render; lanza `RenderError` si no hay nada que renderizar."""
+    settings = replace(settings, resolution=_canvas(timeline, settings.resolution))
     total = timeline.duration
     if total < 1:
         raise RenderError("la línea de tiempo está vacía")
