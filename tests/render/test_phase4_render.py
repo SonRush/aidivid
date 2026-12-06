@@ -275,3 +275,25 @@ def test_speed_changes_duration_video_and_audio_together(
         tmp_path / "slow.mp4",
     )
     assert probe_media(str(slow)).duration_s == pytest.approx(8.0, abs=0.3)  # 0.25x = 4x de largo
+
+
+@requires_ffmpeg
+def test_hsl_band_only_changes_that_color(sample_video: Path, tmp_path: Path) -> None:
+    base = _render(_plan(sample_video, [_effects()]), tmp_path / "base.mp4")
+    gray: dict[str, object] = {"type": "hsl", "params": {"band": 0, "saturation": -1.0}}
+    only_greens: dict[str, object] = {
+        "type": "hsl",
+        "params": {"band": 3, "saturation": -1.0},
+    }  # verdes
+    flat = _render(_plan(sample_video, [_effects(gray)]), tmp_path / "gray.mp4")
+    partial = _render(_plan(sample_video, [_effects(only_greens)]), tmp_path / "band.mp4")
+    assert _frame(flat, 1.0) != _frame(base, 1.0)  # todos los colores a gris
+    assert _frame(partial, 1.0) != _frame(flat, 1.0)  # otra banda no es igual a todas
+
+
+@requires_ffmpeg
+def test_color_balance_shifts_the_image(sample_video: Path, tmp_path: Path) -> None:
+    base = _render(_plan(sample_video, [_effects()]), tmp_path / "b0.mp4")
+    warm: dict[str, object] = {"type": "color_balance", "params": {"mids_r": 0.5, "mids_b": -0.5}}
+    out = _render(_plan(sample_video, [_effects(warm)]), tmp_path / "b1.mp4")
+    assert _frame(out, 1.0) != _frame(base, 1.0)

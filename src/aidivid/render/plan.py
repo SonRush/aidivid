@@ -66,6 +66,34 @@ def quote_path(path: Path) -> str:
     return "'" + path.as_posix().replace(":", "\\:").replace("'", "") + "'"
 
 
+_BANDS = ("a", "r", "y", "g", "c", "b", "m")
+
+
+def _num(effect: Effect, name: str) -> float:
+    value = effect.params[name]
+    return float(value) if isinstance(value, int | float) else 0.0
+
+
+def _hsl_filter(effect: Effect) -> str | None:
+    hue, sat, inten = (_num(effect, n) for n in ("hue", "saturation", "intensity"))
+    if hue == sat == inten == 0.0:
+        return None
+    band = _BANDS[int(_num(effect, "band"))]
+    return f"huesaturation=hue={hue:.3f}:saturation={sat:.3f}:intensity={inten:.3f}:colors={band}"
+
+
+def _balance_filter(effect: Effect) -> str | None:
+    keys = {"shadows": "s", "mids": "m", "highs": "h"}
+    parts = [
+        f"{ch}{short}={_num(effect, f'{zone}_{ch}'):.3f}"
+        for zone, short in keys.items()
+        for ch in ("r", "g", "b")
+    ]
+    if all(_num(effect, f"{z}_{c}") == 0.0 for z in keys for c in "rgb"):
+        return None
+    return "colorbalance=" + ":".join(parts)
+
+
 def _color_effect(effect: Effect, fps: tuple[int, int]) -> str | None:
     p = effect.params
     if effect.type == "brightness_contrast":
@@ -77,6 +105,10 @@ def _color_effect(effect: Effect, fps: tuple[int, int]) -> str | None:
         return f"eq=saturation='{expression(p['amount'], fps)}'" + (
             ":eval=frame" if animated else ""
         )
+    if effect.type == "hsl":
+        return _hsl_filter(effect)
+    if effect.type == "color_balance":
+        return _balance_filter(effect)
     if effect.type == "blur":
         sigma = p["sigma"]
         if isinstance(sigma, Animated):  # pragma: no cover - el esquema no permite animar blur

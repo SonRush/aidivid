@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { Media, Timeline } from "./api/client";
 import { useI18n } from "./i18n";
+import { ColorControls } from "./ColorControls";
 import { newId } from "./ids";
 import { timecode } from "./time";
 
@@ -116,6 +117,7 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
       <NumberField label={t("fadeOut")} value={Number(fade("fade_out") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_out", v)} />
       <NumberField label={t("crossfade")} value={Number(fade("crossfade") ?? 0)} min={0} max={300} onCommit={(v) => setFade("crossfade", v)} />
       <p className="hint">{t("crossfadeHelp")}</p>
+      {track.kind === "video" && <ColorControls clip={clip} onCommand={onCommand} />}
       <NumberField label={t("trackVolume")} value={track.volume_db} min={-60} max={24} onCommit={(v) => onCommand("set_track_audio", { track_id: track.id, volume_db: v })} />
       <label className="check">
         <input type="checkbox" checked={track.muted} onChange={(e) => onCommand("set_track_audio", { track_id: track.id, muted: e.target.checked })} />

@@ -48,6 +48,20 @@ SPECS: Mapping[str, Mapping[str, ParamSpec]] = {
         "contrast": ParamSpec(0.0, 4.0, 1.0, animatable=True),
     },
     "saturation": {"amount": ParamSpec(0.0, 3.0, 1.0, animatable=True)},
+    # Cualificador por color: `band` 0=todos, 1=rojos, 2=amarillos, 3=verdes, 4=cianes, 5=azules,
+    # 6=magentas; ajusta solo esa banda de color.
+    "hsl": {
+        "band": ParamSpec(0, 6, 0, integer=True),
+        "hue": ParamSpec(-180.0, 180.0, 0.0),
+        "saturation": ParamSpec(-1.0, 1.0, 0.0),
+        "intensity": ParamSpec(-1.0, 1.0, 0.0),
+    },
+    # Rueda de color por zonas (sombras, medios, luces), cada canal de -1 a 1.
+    "color_balance": {
+        f"{zone}_{ch}": ParamSpec(-1.0, 1.0, 0.0)
+        for zone in ("shadows", "mids", "highs")
+        for ch in ("r", "g", "b")
+    },
     "blur": {"sigma": ParamSpec(0.0, 50.0, 2.0)},
     "fade_in": {"frames": ParamSpec(1, 600, 15, integer=True)},
     "fade_out": {"frames": ParamSpec(1, 600, 15, integer=True)},

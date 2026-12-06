@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- Color (F-10): efectos `hsl` (cualificador por banda de color: tono, saturación, intensidad) y `color_balance` (sombras/medios/luces por canal), más un panel «Color» en Propiedades con brillo, contraste y saturación. La pila de efectos es la cadena de nodos en serie; no hay grafo de nodos en paralelo ni máscaras.
 - La EDL lleva la velocidad del clip (efecto de movimiento `M2`) y el tramo real del medio; al importar se recupera (`insert_clip` acepta `speed`). FCPXML sigue sin llevarla.
 - Reencuadre vertical que sigue al rostro (F-21): detector YuNet (MIT, 232 KB, descargado con tu permiso a `models/face/`, registrado en `tools/manifest.toml`) con `onnxruntime`; el copiloto lo usa si omites `center_x`. Probado con tu video (19 de 20 muestras con rostro, 0,4 s). `AIStatus.face_tracking` indica si está disponible.
 - Osciloscopios (F-10): `GET /v1/scopes?kind=waveform|vectorscope|histogram&frame=N` devuelve un PNG calculado con ffmpeg sobre el fotograma ya renderizado (con color, efectos y transiciones). El monitor tiene un selector «Osciloscopios» que se refresca al parar el cabezal o editar.
