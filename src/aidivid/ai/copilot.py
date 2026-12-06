@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -110,7 +111,10 @@ HIGH_LEVEL: Mapping[str, Tool] = {
         "separate_voice",
         {"media_id": str},
         {"media_id"},
-        "OFERTA: separa voz y resto (genera archivos, pide confirmacion)",
+        (
+            "OFERTA: separa voz y resto; usala si piden dejar solo la voz, aislar la voz o quitar "
+            "la musica (genera archivos, pide confirmacion)"
+        ),
         "offer",
     ),
     "synthesize_speech": _t(
@@ -130,6 +134,31 @@ HIGH_LEVEL: Mapping[str, Tool] = {
 }
 PLAN_TOOLS: Mapping[str, Tool] = {**TOOLS, **HIGH_LEVEL}
 MAX_PLAN_CALLS = 8
+_LANG = re.compile(r"^[a-z]{2}(-[A-Za-z]{2,4})?$")
+
+# Defensa en profundidad contra inyección: aunque el modelo pida una herramienta de la lista, solo
+# se acepta si la PETICIÓN del usuario (no los datos) la menciona con alguna de estas raíces.
+_INTENT_WORDS: Mapping[str, str] = {
+    "split_clip": r"part[eiao]|divid|cort|split|cut|trocea|separa",
+    "delete_clip": (
+        r"borr|elimin|suprim|delete|erase|descart"
+        r"|quita (el|los|la|las) (clip|toma|plano)|remove (the |this )?clip"
+    ),
+    "add_marker": r"marc|marker|punto|senal|bookmark",
+    "add_caption": r"subt|titul|caption|rotul|texto|title|cartel",
+    "set_clip_gain": r"volum|\bdb\b|decib|gain|sube|baja|audio|sonido|loud|amplific|silenc|mut",
+    "remove_silences": r"silenc|pausa|muert|dead air|hueco|gap",
+    "remove_fillers": r"muletill|filler|\beh\b|\bum\b|vicio|tartamud|ehm",
+    "generate_captions": r"subt|caption|transcri|rotul|texto|closed",
+    "reframe_vertical": (
+        r"vertical|9:16|tiktok|reel|short|stor(y|ies)|reencuadr|reframe|portrait|movil"
+    ),
+    "find_shots": r"busc|encuentr|plano|find|search|shot|donde (sale|aparece)|muestr",
+    "separate_voice": r"\bvoz\b|vocal|voice|stem|separ|aisl|acapella|musica|instrument|ruido",
+    "synthesize_speech": r"locu|narra|voz en off|tts|bdic|habla|speech|voiceover|bleeb|genera.*voz",
+    "remove_background": r"fondo|background|recort|transparen|matting",
+}
+_INTENT: Mapping[str, re.Pattern[str]] = {k: re.compile(v) for k, v in _INTENT_WORDS.items()}
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 
@@ -159,11 +188,16 @@ def escape_data(text: str) -> str:
 
 
 PLAN_EXAMPLE = (
-    ' Ejemplo: peticion "quita silencios y muletillas y pon subtitulos al clip c1" -> '
+    ' Ejemplo 1: peticion "quita silencios y muletillas y pon subtitulos al clip c1" -> '
     '{"calls":[{"tool":"remove_silences","args":{"clip_id":"c1"}},'
     '{"tool":"remove_fillers","args":{"clip_id":"c1"}},'
     '{"tool":"generate_captions","args":{"clip_id":"c1"}}]}. '
-    "Usa un paso por cada cosa que pida el usuario, en orden, y solo identificadores de <datos>."
+    'Ejemplo 2: peticion "deja solo la voz de la entrevista y quita silencios del clip c1" -> '
+    '{"calls":[{"tool":"separate_voice","args":{"media_id":"m1"}},'
+    '{"tool":"remove_silences","args":{"clip_id":"c1"}}]}. '
+    "Usa un paso por cada cosa que pida el usuario, en orden, y solo identificadores de <datos>. "
+    "Incluye SOLO los argumentos que el usuario pida; omite los opcionales. "
+    "No añadas pasos que el usuario no haya pedido."
 )
 
 
@@ -253,6 +287,20 @@ def parse_calls(
 def parse_tool_calls(text: str) -> list[Command]:
     """Como `parse_calls` pero solo herramientas de comando; devuelve comandos con ids nuevos."""
     return [Command(TOOLS[c.tool].op, {**c.args, **_fresh_ids(c.tool)}) for c in parse_calls(text)]
+
+
+def request_mentions(request: str, tool: str) -> bool:
+    """`True` si la petición del usuario (sin acentos) pide algo afín a la herramienta."""
+    plain = "".join(
+        ch for ch in unicodedata.normalize("NFD", request.lower()) if not unicodedata.combining(ch)
+    )
+    pattern = _INTENT.get(tool)
+    return pattern is None or pattern.search(plain) is not None
+
+
+def clean_language(value: object) -> str | None:
+    """Solo códigos de idioma plausibles ('es', 'en-US'); descarta lo que el modelo invente."""
+    return value if isinstance(value, str) and _LANG.match(value) else None
 
 
 def parse_plan_calls(text: str) -> list[ParsedCall]:

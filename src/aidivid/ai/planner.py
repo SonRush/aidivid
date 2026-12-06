@@ -14,7 +14,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from aidivid.ai.copilot import PLAN_TOOLS, CopilotError, ParsedCall, build_prompt, parse_plan_calls
+from aidivid.ai.copilot import (
+    PLAN_TOOLS,
+    CopilotError,
+    ParsedCall,
+    build_prompt,
+    clean_language,
+    parse_plan_calls,
+    request_mentions,
+)
 from aidivid.ai.proposals import Proposal, ProposalError, digest
 from aidivid.ai.providers import LLM, AIUnavailableError, Segment, Word
 from aidivid.ai.reframe import reframe_command
@@ -119,8 +127,7 @@ def _need_segments(svc: PlanServices) -> Callable[[str, str | None], list[Segmen
 
 
 def _lang(args: Mapping[str, object]) -> str | None:
-    value = args.get("language")
-    return value if isinstance(value, str) and value else None
+    return clean_language(args.get("language"))
 
 
 def _cut_step(
@@ -335,6 +342,8 @@ def build_plan(
     skipped: list[SkippedStep] = []
     for _, call in ordered:
         try:
+            if not request_mentions(request, call.tool):
+                raise PlanStepError("tu petición no pide esta acción (posible texto inyectado)")
             if call.tool in _OFFER_ACTIONS:
                 steps.append(_offer_step(call, current, svc))
             else:

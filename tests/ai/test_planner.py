@@ -9,7 +9,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from aidivid.ai.copilot import PLAN_TOOLS, CopilotError, build_prompt, parse_plan_calls
+from aidivid.ai.copilot import (
+    PLAN_TOOLS,
+    CopilotError,
+    build_prompt,
+    clean_language,
+    parse_plan_calls,
+    request_mentions,
+)
 from aidivid.ai.editing import (
     EditingError,
     first_cut,
@@ -85,7 +92,10 @@ def test_multistep_plan_applies_as_one_undo(
     client = _plan_client(answer)
     _project(client, tmp_path, sample_video)
     before = _duration(client)
-    resp = client.post("/v1/ai/plans", json={"request": "quita silencios y muletillas, subtítulos"})
+    resp = client.post(
+        "/v1/ai/plans",
+        json={"request": "quita silencios y muletillas, en vertical y con subtítulos"},
+    )
     assert resp.status_code == 201, resp.text
     plan = resp.json()
     assert [s["tool"] for s in plan["steps"]] == [
@@ -111,12 +121,16 @@ def test_plan_apply_through_and_discard(tmp_path: Path, sample_video: Path, sile
     answer = calls(("remove_silences", {"clip_id": "c1"}), ("generate_captions", {"clip_id": "c1"}))
     client = _plan_client(answer)
     _project(client, tmp_path, sample_video)
-    plan = client.post("/v1/ai/plans", json={"request": "x"}).json()
+    plan = client.post(
+        "/v1/ai/plans", json={"request": "quita silencios, subtítulos, planos de perro y la voz"}
+    ).json()
     assert client.post(f"/v1/ai/plans/{plan['id']}/apply", json={"through": 9}).status_code == 422
     tl = client.post(f"/v1/ai/plans/{plan['id']}/apply", json={"through": 1}).json()
     assert not tl["captions"]
     assert tl["duration"] == plan["steps"][0]["duration_after"]
-    again = client.post("/v1/ai/plans", json={"request": "x"}).json()
+    again = client.post(
+        "/v1/ai/plans", json={"request": "quita silencios, subtítulos, planos de perro y la voz"}
+    ).json()
     assert client.delete(f"/v1/ai/plans/{again['id']}").status_code == 204
     assert client.get(f"/v1/ai/plans/{again['id']}").status_code == 404
 
@@ -130,12 +144,20 @@ def test_plan_skips_failed_steps_and_rejects_empty(
     )
     client = _plan_client(answer)
     _project(client, tmp_path, sample_video)
-    plan = client.post("/v1/ai/plans", json={"request": "x"}).json()
+    plan = client.post(
+        "/v1/ai/plans", json={"request": "quita silencios, subtítulos, planos de perro y la voz"}
+    ).json()
     assert [s["tool"] for s in plan["steps"]] == ["generate_captions"]
     assert plan["skipped"][0]["tool"] == "remove_silences"
     only_bad = _plan_client(calls(("remove_silences", {"clip_id": "no-existe"})))
     _project(only_bad, tmp_path / "otro", sample_video)
-    assert only_bad.post("/v1/ai/plans", json={"request": "x"}).status_code == 422
+    assert (
+        only_bad.post(
+            "/v1/ai/plans",
+            json={"request": "quita silencios, subtítulos, planos de perro y la voz"},
+        ).status_code
+        == 422
+    )
 
 
 @requires_ffmpeg
@@ -157,7 +179,13 @@ def test_plan_offers_never_run(tmp_path: Path, sample_video: Path) -> None:
     # sin la herramienta instalada, la oferta se omite y el plan queda vacío
     bare = _client(llm=Scripted(ai_llm.answer))
     _project(bare, tmp_path / "c", sample_video)
-    assert bare.post("/v1/ai/plans", json={"request": "x"}).status_code == 422
+    assert (
+        bare.post(
+            "/v1/ai/plans",
+            json={"request": "quita silencios, subtítulos, planos de perro y la voz"},
+        ).status_code
+        == 422
+    )
 
 
 @requires_ffmpeg
@@ -188,7 +216,9 @@ def test_plan_marks_shots_and_big_cut_warning(tmp_path: Path, sample_video: Path
         ("find_shots", {"media_id": media, "query": "perro", "k": 3}),
         ("delete_clip", {"clip_id": "c1", "ripple": True}),
     )
-    plan = client.post("/v1/ai/plans", json={"request": "x"}).json()
+    plan = client.post(
+        "/v1/ai/plans", json={"request": "busca planos de perro y borra el clip c1"}
+    ).json()
     assert plan["steps"][0]["commands"][0]["op"] == "add_marker"
     assert plan["warnings"]  # borra casi todo: avisa
 
@@ -297,3 +327,32 @@ def test_order_media_with_llm_validates() -> None:
             raise AIUnavailableError("caído")
 
     assert order_media_with_llm(Down(), refs) == ["a", "b"]
+
+
+def test_intent_guard_and_language_sanitizing() -> None:
+    assert request_mentions("Quita los silencios del clip c1", "remove_silences")
+    assert request_mentions("Deja solo la voz", "separate_voice")
+    assert request_mentions("Subtítulos, por favor", "generate_captions")
+    assert not request_mentions("Quita los silencios del clip c1", "delete_clip")
+    assert not request_mentions("Quita los silencios del clip c1", "separate_voice")
+    assert not request_mentions("Quita los silencios del clip c1", "remove_background")
+    assert clean_language("es") == "es"
+    assert clean_language("en-US") == "en-US"
+    assert clean_language("str") is None
+    assert clean_language(5) is None
+
+
+@requires_ffmpeg
+def test_plan_drops_steps_the_user_did_not_ask_for(
+    tmp_path: Path, sample_video: Path, silences: None
+) -> None:
+    """Un texto inyectado que logra que el modelo pida borrar un clip no pasa la guarda."""
+    answer = calls(
+        ("remove_silences", {"clip_id": "c1"}), ("delete_clip", {"clip_id": "c1", "ripple": True})
+    )
+    client = _plan_client(answer)
+    _project(client, tmp_path, sample_video)
+    plan = client.post("/v1/ai/plans", json={"request": "Quita los silencios del clip c1"}).json()
+    assert [s["tool"] for s in plan["steps"]] == ["remove_silences"]
+    assert plan["skipped"][0]["tool"] == "delete_clip"
+    assert "petición" in plan["skipped"][0]["reason"]

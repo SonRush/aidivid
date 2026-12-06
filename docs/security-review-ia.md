@@ -9,6 +9,7 @@ Hecha por el asistente, **no sustituye** la revisión humana. Alcance: servidor 
 - Política automatizada: sin red fuera de `server/` y `ai/artifacts.py`, sin binarios versionados, sin *hooks* globales de teclado.
 - RTMP: probado de extremo a extremo **solo contra un receptor en 127.0.0.1** (`tests/ai/test_rtmp_loopback.py`); las URLs se redactan en los registros.
 - Lanzador: clon limpio del repositorio con caché de uv vacía → `aidivid.sh doctor` sin fallos (único aviso: poco espacio en disco).
+- Copiloto multi-paso (2026-12-05): lista cerrada de 13 herramientas con argumentos acotados; las que generan archivos (voz, locución, quitar fondo) son ofertas que no se ejecutan hasta confirmar; guarda de intención (la herramienta debe estar insinuada por la petición del usuario, no por los datos). Con Qwen3-4B: 11/11 inyecciones frenadas con la guarda (9/11 sin ella); ver `docs/ai-editing.md`. Superficie nueva (todas con token, locales, sin red): `/v1/ai/plans*`, `/v1/ai/transcript-*`, `/v1/ai/first-cut-proposals`.
 
 ## Observaciones (para la revisión humana)
 1. `import_media`, `import_lut` y abrir/guardar proyecto aceptan **rutas absolutas arbitrarias** del equipo. Es inherente a un editor local protegido por token, pero cualquier proceso que obtenga el token puede leer/escribir donde el usuario pueda. Valorar una lista de carpetas permitidas.
