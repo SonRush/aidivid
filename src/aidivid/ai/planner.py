@@ -346,6 +346,27 @@ def _edit_step(call: ParsedCall, tl: Timeline, svc: PlanServices) -> tuple[PlanS
     return step, after
 
 
+# Herramientas por clip: si el modelo eligió un clip sin nada que hacer, se prueban los demás
+# (p. ej. «quita silencios» con varios clips: el silencio puede estar en otro).
+_TRY_OTHER_CLIPS = frozenset({"remove_silences", "remove_fillers"})
+
+
+def _on_other_clips(
+    call: ParsedCall, tl: Timeline, svc: PlanServices
+) -> list[tuple[PlanStep, Timeline]]:
+    done: list[tuple[PlanStep, Timeline]] = []
+    current = tl
+    first = call.args.get("clip_id")
+    for clip in [c for t in tl.tracks if t.kind == "video" for c in t.clips if c.id != first]:
+        try:
+            alt = replace(call, args={**call.args, "clip_id": clip.id})
+            step, current = _edit_step(alt, current, svc)
+        except (PlanStepError, AIUnavailableError):
+            continue
+        done.append((step, current))
+    return done
+
+
 def build_plan(
     request: str, calls: list[ParsedCall], timeline: Timeline, svc: PlanServices
 ) -> Plan:
@@ -364,8 +385,17 @@ def build_plan(
             if call.tool in _OFFER_ACTIONS:
                 steps.append(_offer_step(call, current, svc))
             else:
-                step, current = _edit_step(call, current, svc)
-                steps.append(step)
+                try:
+                    step, current = _edit_step(call, current, svc)
+                    steps.append(step)
+                except PlanStepError:
+                    if call.tool not in _TRY_OTHER_CLIPS:
+                        raise
+                    found = _on_other_clips(call, current, svc)
+                    if not found:
+                        raise
+                    steps.extend(st for st, _ in found)
+                    current = found[-1][1]
         except (AIDividError, AIUnavailableError) as exc:
             skipped.append(SkippedStep(call.tool, str(exc)))
     if not steps:

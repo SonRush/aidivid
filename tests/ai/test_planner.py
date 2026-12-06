@@ -25,10 +25,11 @@ from aidivid.ai.editing import (
     order_media_with_llm,
     speech_spans,
 )
+from aidivid.ai.planner import PlanServices, build_plan
 from aidivid.ai.providers import AIUnavailableError, FakeTranscriber, Segment, Word
 from aidivid.ai.toolbox import AITools
 from aidivid.core.project import MediaRef
-from aidivid.core.timeline import Timeline
+from aidivid.core.timeline import Clip, Timeline, Track
 from aidivid.server import ai_routes
 from tests.ai.test_ai_api import Scripted, _client, _duration, _project
 from tests.conftest import requires_ffmpeg
@@ -93,6 +94,30 @@ def test_plan_fixes_a_wrong_clip_id_when_unambiguous(tmp_path: Path, sample_vide
     resp = client.post("/v1/ai/plans", json={"request": "pon subtítulos"})
     assert resp.status_code == 201, resp.text
     assert resp.json()["steps"][0]["tool"] == "generate_captions"
+
+
+def test_silence_removal_falls_back_to_other_clips_with_silence() -> None:
+
+    refs = {
+        "m1": MediaRef("m1", "a.mp4", "video", "f1", 10.0),
+        "m2": MediaRef("m2", "b.mp4", "video", "f2", 10.0),
+    }
+    tl = Timeline(
+        fps=(30, 1),
+        tracks=(
+            Track("v1", "video", (Clip("c1", "m1", 0, 0, 300), Clip("c2", "m2", 300, 0, 300))),
+        ),
+    )
+    svc = PlanServices(
+        media=refs.__getitem__,
+        silences=lambda path, *_: [(2.0, 4.0)] if path == "b.mp4" else [],
+    )
+    plan = build_plan(
+        "quita silencios", parse_plan_calls(calls(("remove_silences", {"clip_id": "c1"}))), tl, svc
+    )
+    assert [s.tool for s in plan.steps] == ["remove_silences"]
+    assert plan.duration_after < plan.duration_before
+    assert not plan.skipped
 
 
 # --------------------------------------------------------------------- plan por la API
