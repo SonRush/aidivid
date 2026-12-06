@@ -297,3 +297,13 @@ def test_color_balance_shifts_the_image(sample_video: Path, tmp_path: Path) -> N
     warm: dict[str, object] = {"type": "color_balance", "params": {"mids_r": 0.5, "mids_b": -0.5}}
     out = _render(_plan(sample_video, [_effects(warm)]), tmp_path / "b1.mp4")
     assert _frame(out, 1.0) != _frame(base, 1.0)
+
+
+@requires_ffmpeg
+def test_speed_ramp_exports_the_shortened_duration(sample_video: Path, tmp_path: Path) -> None:
+    plan = _plan(sample_video, [Command("speed_ramp", {"clip_id": "c1", "from_speed": 1.0,
+                                                       "to_speed": 2.0, "steps": 4})])  # fmt: skip
+    out = _render(plan, tmp_path / "ramp.mp4")
+    seconds = probe_media(str(out)).duration_s or 0.0
+    original = probe_media(str(sample_video)).duration_s or 0.0
+    assert 0.5 * original < seconds < 0.95 * original  # más rápido en conjunto, pero no al doble

@@ -15,6 +15,8 @@ interface Props {
   onDeselect: () => void;
 }
 
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4];
+
 /** Campo numérico que confirma el valor al salir o con Enter. */
 function NumberField({ label, value, min, max, step = 1, onCommit }: { label: string; value: number; min: number; max: number; step?: number; onCommit: (v: number) => void }) {
   const [text, setText] = useState(String(value));
@@ -44,6 +46,7 @@ function NumberField({ label, value, min, max, step = 1, onCommit }: { label: st
 /** Propiedades del clip seleccionado (solo lo que ya soportan los comandos del núcleo). */
 export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect }: Props) {
   const { t } = useI18n();
+  const [ramp, setRamp] = useState({ from: 1, to: 4 });
   const track = timeline?.tracks.find((tr) => tr.clips.some((c) => c.id === clipId));
   const clip = track?.clips.find((c) => c.id === clipId);
   const m = clip ? media.find((x) => x.id === clip.media_id) : undefined;
@@ -105,7 +108,7 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
       <label>
         {t("speed")}
         <select value={String(clip.speed ?? 1)} onChange={(e) => onCommand("set_clip_speed", { clip_id: clip.id, speed: Number(e.target.value) })}>
-          {[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map((v) => (
+          {SPEEDS.map((v) => (
             <option key={v} value={String(v)}>
               {v}×
             </option>
@@ -113,6 +116,31 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
         </select>
       </label>
       <p className="hint">{t("speedHelp")}</p>
+      <details>
+        <summary>{t("speedRamp")}</summary>
+        <label>
+          {t("rampFrom")}
+          <select value={ramp.from} onChange={(e) => setRamp({ ...ramp, from: Number(e.target.value) })}>
+            {SPEEDS.map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("rampTo")}
+          <select value={ramp.to} onChange={(e) => setRamp({ ...ramp, to: Number(e.target.value) })}>
+            {SPEEDS.map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => onCommand("speed_ramp", { clip_id: clip.id, from_speed: ramp.from, to_speed: ramp.to, steps: 8 })}>{t("applyRamp")}</button>
+        <p className="hint">{t("rampHelp")}</p>
+      </details>
       <NumberField label={t("fadeIn")} value={Number(fade("fade_in") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_in", v)} />
       <NumberField label={t("fadeOut")} value={Number(fade("fade_out") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_out", v)} />
       <NumberField label={t("crossfade")} value={Number(fade("crossfade") ?? 0)} min={0} max={300} onCommit={(v) => setFade("crossfade", v)} />

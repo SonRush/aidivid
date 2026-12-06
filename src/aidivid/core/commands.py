@@ -149,6 +149,58 @@ def _roll(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     return tl.replace_track(with_clips(track, (*others, new_left, new_right)))
 
 
+MAX_RAMP_STEPS = 16
+
+
+def _speed_ramp(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    """Rampa de velocidad: trocea el clip en escalones cuya velocidad cambia de `from` a `to`.
+
+    Cada escalón es un clip normal (con su `speed`): audio y exportación van sincronizados;
+    los clips posteriores de la pista se desplazan lo que cambie la duración total.
+    """
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    start = _number_arg(a, "from_speed", MIN_SPEED, MAX_SPEED)
+    end = _number_arg(a, "to_speed", MIN_SPEED, MAX_SPEED)
+    steps = int(_number_arg(a, "steps", 2, MAX_RAMP_STEPS)) if "steps" in a else 8
+    total = clip.source_span
+    if total < steps:
+        raise EditError("el clip es demasiado corto para tantos escalones")
+    taken = tl.all_ids()
+    parts: list[Clip] = []
+    cursor, consumed = clip.start, 0
+    for i in range(steps):
+        span = total // steps if i < steps - 1 else total - consumed
+        speed = round(start + (end - start) * (i + 0.5) / steps, 4)
+        new_id = f"{clip.id}-r{i + 1}"
+        while new_id in taken:
+            new_id += "x"
+        taken.add(new_id)
+        dropped = {"fade_in", "crossfade"} if i else set()
+        if i < steps - 1:
+            dropped |= {"fade_out"}
+        effects = tuple(e for e in clip.effects if e.type not in dropped)
+        parts.append(
+            replace(
+                clip,
+                id=new_id,
+                start=cursor,
+                source_in=clip.source_in + consumed,
+                duration=max(1, round(span / speed)),
+                speed=speed,
+                effects=shift_effects(effects, cursor - clip.start) if i else effects,
+            )
+        )
+        cursor += parts[-1].duration
+        consumed += span
+    delta = cursor - clip.end
+    rest = tuple(
+        replace(c, start=c.start + delta) if c.start >= clip.end else c
+        for c in track.clips
+        if c.id != clip.id
+    )
+    return tl.replace_track(with_clips(track, (*rest, *parts)))
+
+
 def _delete(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     track, clip = tl.find_clip(_str(a, "clip_id"))
     ripple = a.get("ripple", False)
@@ -281,6 +333,7 @@ HANDLERS: Mapping[str, Handler] = {
     "set_clip_effects": _set_effects,
     "set_clip_gain": _set_gain,
     "set_clip_speed": _set_speed,
+    "speed_ramp": _speed_ramp,
     "set_track_audio": _set_track_audio,
     "add_caption": _add_caption,
     "remove_caption": _remove_caption,
