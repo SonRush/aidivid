@@ -10,8 +10,22 @@ from fastapi import FastAPI
 
 from aidivid.ai.copilot import plan_with_llm
 from aidivid.ai.device import detect_device
+from aidivid.ai.editing import (
+    EditingError,
+    first_cut,
+    order_media_with_llm,
+    transcript_cuts,
+)
+from aidivid.ai.planner import Plan, PlanServices, media_context, plan_edit
 from aidivid.ai.proposals import Proposal, make_proposal
-from aidivid.ai.providers import LLM, AIUnavailableError, Transcriber, to_srt, to_vtt
+from aidivid.ai.providers import (
+    LLM,
+    AIUnavailableError,
+    Segment,
+    Transcriber,
+    to_srt,
+    to_vtt,
+)
 from aidivid.ai.silence import SilenceError, cut_commands, detect_silences, filler_intervals
 from aidivid.ai.toolbox import AITools
 from aidivid.audio.sync import SyncError, decode_mono, estimate_offset
@@ -29,23 +43,34 @@ from aidivid.server.models import (
     CommandIn,
     CopilotIn,
     FillerProposalIn,
+    FirstCutIn,
     InterchangeImportIn,
     InterchangeOut,
+    PlanApplyIn,
+    PlanIn,
+    PlanOfferOut,
+    PlanOut,
+    PlanStepOut,
     ProposalOut,
     QCIssueOut,
     QCReport,
     SegmentOut,
     SilenceProposalIn,
+    SkippedStepOut,
     SyncProposalIn,
     TimelineOut,
     TranscribeIn,
+    TranscriptEditIn,
     TranscriptOut,
+    TranscriptWordOut,
+    TranscriptWordsOut,
 )
 from aidivid.server.problems import ApiError
 from aidivid.server.security import Authed
 from aidivid.server.service import ProjectService
 
 MAX_PROPOSALS = 20
+MAX_TRANSCRIPTS = 8
 MIN_SYNC_CONFIDENCE = 0.1
 
 
@@ -58,6 +83,37 @@ def _out(p: Proposal) -> ProposalOut:
         duration_before=p.duration_before,
         duration_after=p.duration_after,
         saved_frames=p.saved_frames,
+    )
+
+
+def _plan_out(p: Plan) -> PlanOut:
+    return PlanOut(
+        id=p.id,
+        request=p.request,
+        steps=[
+            PlanStepOut(
+                tool=s.tool,
+                title=s.title,
+                summary=s.summary,
+                kind="offer" if s.offer else "edit",
+                commands=[CommandIn(op=c.op, args=dict(c.args)) for c in s.commands],
+                duration_before=s.duration_before,
+                duration_after=s.duration_after,
+                offer=PlanOfferOut(
+                    action=s.offer.action,  # type: ignore[arg-type]
+                    media_id=s.offer.media_id,
+                    text=s.offer.text,
+                )
+                if s.offer
+                else None,
+            )
+            for s in p.steps
+        ],
+        skipped=[SkippedStepOut(tool=k.tool, reason=k.reason) for k in p.skipped],
+        warnings=list(p.warnings),
+        duration_before=p.duration_before,
+        duration_after=p.duration_after,
+        saved_frames=p.duration_before - p.duration_after,
     )
 
 
@@ -161,6 +217,157 @@ def install_ai_routes(
             return remember(plan_with_llm(llm, timeline, body.request, context))
         except AIDividError as exc:
             raise ApiError(422, "El copiloto no produjo una propuesta válida", str(exc)) from exc
+
+    transcripts: OrderedDict[tuple[str, str, str | None], list[Segment]] = OrderedDict()
+    plans: OrderedDict[str, Plan] = OrderedDict()
+
+    def segments_of(media_id: str, language: str | None) -> list[Segment]:
+        """Transcribe (con caché pequeña por medio+idioma) para no repetir el trabajo."""
+        engine = need_transcriber()
+        ref = service.media(media_id)
+        key = (ref.id, ref.fingerprint, language)
+        if key not in transcripts:
+            transcripts[key] = engine.transcribe(Path(ref.path), language)
+            while len(transcripts) > MAX_TRANSCRIPTS:
+                transcripts.popitem(last=False)
+        return transcripts[key]
+
+    def silences_of(
+        path: str, threshold_db: float, min_s: float, duration: float | None
+    ) -> list[tuple[float, float]]:
+        try:
+            return detect_silences(find_tool("ffmpeg"), path, threshold_db, min_s, duration)
+        except ToolMissingError as exc:
+            raise AIUnavailableError(str(exc)) from exc
+
+    offers = frozenset(
+        name
+        for name, tool in (
+            ("separate_voice", extra.stems),
+            ("remove_background", extra.matting),
+            ("synthesize_speech", extra.speech),
+        )
+        if tool is not None
+    )
+
+    def find_shots(media_id: str, query: str, k: int) -> list[tuple[float, float]]:
+        if extra.searcher is None:
+            raise AIUnavailableError("no hay modelo de búsqueda visual")
+        return extra.searcher.find(Path(service.media(media_id).path), query, k, 2.0)
+
+    @app.post("/v1/ai/plans", operation_id="planEdit", status_code=201)
+    def plan(body: PlanIn, _: Authed) -> PlanOut:
+        if llm is None:
+            raise ApiError(503, "Sin modelo de lenguaje", "Configura un LLM local")
+        timeline = service.timeline()[0]
+        svc = PlanServices(
+            media=service.media,
+            silences=silences_of,
+            segments=segments_of if transcriber is not None else None,
+            find=find_shots if extra.searcher is not None else None,
+            offers=offers,
+        )
+        data = media_context(timeline_to_dict(timeline), service.project().media)
+        try:
+            built = plan_edit(llm, timeline, body.request, data, svc)
+        except AIUnavailableError as exc:
+            raise ApiError(503, "IA no disponible", str(exc)) from exc
+        except AIDividError as exc:
+            raise ApiError(422, "El copiloto no produjo un plan válido", str(exc)) from exc
+        plans[built.id] = built
+        while len(plans) > MAX_PROPOSALS:
+            plans.popitem(last=False)
+        return _plan_out(built)
+
+    @app.get("/v1/ai/plans/{plan_id}", operation_id="getPlan")
+    def get_plan(plan_id: str, _: Authed) -> PlanOut:
+        found = plans.get(plan_id)
+        if found is None:
+            raise ApiError(404, "No existe", "Plan no encontrado o caducado")
+        return _plan_out(found)
+
+    @app.delete("/v1/ai/plans/{plan_id}", operation_id="discardPlan", status_code=204)
+    def discard_plan(plan_id: str, _: Authed) -> None:
+        if plans.pop(plan_id, None) is None:
+            raise ApiError(404, "No existe", "Plan no encontrado o caducado")
+
+    @app.post("/v1/ai/plans/{plan_id}/apply", operation_id="applyPlan")
+    def apply_plan(plan_id: str, _: Authed, body: PlanApplyIn | None = None) -> TimelineOut:
+        found = plans.get(plan_id)
+        if found is None:
+            raise ApiError(404, "No existe", "Plan no encontrado o caducado")
+        through = body.through if body else None
+        if through is not None and through > len(found.steps):
+            raise ApiError(422, "Paso no válido", "El plan no tiene tantos pasos")
+        try:
+            proposal = found.proposal(through)
+        except AIDividError as exc:
+            raise ApiError(422, "Nada que aplicar", str(exc)) from exc
+        service.apply_proposal(proposal)  # 409 si el proyecto cambió; una sola transacción
+        plans.pop(plan_id, None)
+        timeline, can_undo, can_redo = service.timeline()
+        return TimelineOut.model_validate(
+            {**timeline_to_dict(timeline), "can_undo": can_undo, "can_redo": can_redo}
+        )
+
+    @app.post("/v1/ai/transcript-words", operation_id="transcribeWords")
+    def transcript_words(body: TranscribeIn, _: Authed) -> TranscriptWordsOut:
+        try:
+            segments = segments_of(body.media_id, body.language)
+        except AIUnavailableError as exc:
+            raise ApiError(503, "IA no disponible", str(exc)) from exc
+        words = [w for s in segments for w in s.words]
+        return TranscriptWordsOut(
+            media_id=body.media_id,
+            word_count=len(words),
+            words=[
+                TranscriptWordOut(index=n, text=w.text.strip(), start=w.start, end=w.end)
+                for n, w in enumerate(words)
+            ],
+        )
+
+    @app.post(
+        "/v1/ai/transcript-edit-proposals", operation_id="proposeTranscriptEdit", status_code=201
+    )
+    def transcript_edit(body: TranscriptEditIn, _: Authed) -> ProposalOut:
+        timeline = service.timeline()[0]
+        try:
+            clip = timeline.find_clip(body.clip_id)[1]
+            words = [w for s in segments_of(clip.media_id, body.language) for w in s.words]
+            if len(words) != body.word_count:
+                raise ApiError(409, "Transcripción distinta", "Vuelve a pedir las palabras")
+            commands = transcript_cuts(
+                timeline, clip.id, words, [(r.first, r.last) for r in body.ranges]
+            )
+        except AIUnavailableError as exc:
+            raise ApiError(503, "IA no disponible", str(exc)) from exc
+        except AIDividError as exc:
+            raise ApiError(422, "No se pudo editar por transcripción", str(exc)) from exc
+        return propose("transcript-edit", "Borrar texto de la transcripción", commands)
+
+    @app.post("/v1/ai/first-cut-proposals", operation_id="proposeFirstCut", status_code=201)
+    def first_cut_route(body: FirstCutIn, _: Authed) -> ProposalOut:
+        if body.order == "auto" and llm is None:
+            raise ApiError(503, "Sin modelo de lenguaje", "Usa order=given o configura un LLM")
+        if len(set(body.media_ids)) != len(body.media_ids):
+            raise ApiError(422, "Medios repetidos", "Cada medio puede aparecer una sola vez")
+        timeline = service.timeline()[0]
+        refs = [service.media(i) for i in body.media_ids]
+        if body.order == "auto" and llm is not None:
+            by_id = {r.id: r for r in refs}
+            refs = [by_id[i] for i in order_media_with_llm(llm, refs)]
+        try:
+            items = [
+                (r, silences_of(r.path, body.threshold_db, body.min_silence_s, r.duration_s))
+                for r in refs
+            ]
+            result = first_cut(timeline, items, body.target_duration_s)
+        except AIUnavailableError as exc:
+            raise ApiError(503, "Falta una herramienta", str(exc)) from exc
+        except (EditingError, SilenceError) as exc:
+            raise ApiError(422, "No se pudo proponer el primer corte", str(exc)) from exc
+        title = f"Primer corte automático ({result.kept_s:.0f} s de {result.source_s:.0f} s)"
+        return propose("first-cut", title, result.commands)
 
     @app.post("/v1/multicam/sync-proposals", operation_id="proposeMulticamSync", status_code=201)
     def multicam(body: SyncProposalIn, _: Authed) -> ProposalOut:

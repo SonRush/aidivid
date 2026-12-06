@@ -195,6 +195,80 @@ class ProposalOut(_Strict):
     saved_frames: int
 
 
+class PlanIn(_Strict):
+    request: str = Field(min_length=1, max_length=1000)
+
+
+class PlanApplyIn(_Strict):
+    through: int | None = Field(default=None, ge=1)
+
+
+class PlanOfferOut(_Strict):
+    action: Literal["separate_voice", "synthesize_speech", "remove_background"]
+    media_id: str | None = None
+    text: str | None = None
+
+
+class PlanStepOut(_Strict):
+    tool: str
+    title: str
+    summary: str
+    kind: Literal["edit", "offer"]
+    commands: list[CommandIn]
+    duration_before: int
+    duration_after: int
+    offer: PlanOfferOut | None = None
+
+
+class SkippedStepOut(_Strict):
+    tool: str
+    reason: str
+
+
+class PlanOut(_Strict):
+    id: str
+    request: str
+    steps: list[PlanStepOut]
+    skipped: list[SkippedStepOut]
+    warnings: list[str]
+    duration_before: int
+    duration_after: int
+    saved_frames: int
+
+
+class TranscriptWordOut(_Strict):
+    index: int
+    text: str
+    start: float
+    end: float
+
+
+class TranscriptWordsOut(_Strict):
+    media_id: str
+    word_count: int
+    words: list[TranscriptWordOut]
+
+
+class WordRangeIn(_Strict):
+    first: int = Field(ge=0)
+    last: int = Field(ge=0)
+
+
+class TranscriptEditIn(_Strict):
+    clip_id: str = Field(min_length=1)
+    language: str | None = Field(default=None, max_length=10)
+    word_count: int = Field(ge=1)
+    ranges: list[WordRangeIn] = Field(min_length=1, max_length=200)
+
+
+class FirstCutIn(_Strict):
+    media_ids: list[str] = Field(min_length=1, max_length=20)
+    target_duration_s: float = Field(ge=1, le=3600)
+    order: Literal["given", "auto"] = "given"
+    threshold_db: float = Field(default=-35.0, ge=-90, le=-10)
+    min_silence_s: float = Field(default=0.5, ge=0.1, le=30)
+
+
 class AIStatus(_Strict):
     transcriber: bool
     llm: bool
