@@ -93,7 +93,7 @@ HIGH_LEVEL: Mapping[str, Tool] = {
         "reframe_vertical",
         {"clip_id": str, "center_x": float},
         {"clip_id"},
-        "recorte vertical 9:16 de un clip (centro 0..1)",
+        "recorte vertical 9:16; omite center_x para seguir el rostro, o fija el centro 0..1",
         "analysis",
         low={"center_x": 0.0},
         high={"center_x": 1.0},

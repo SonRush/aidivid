@@ -26,6 +26,7 @@ from aidivid.ai.providers import (
     to_srt,
     to_vtt,
 )
+from aidivid.ai.reframe import Detection
 from aidivid.ai.silence import SilenceError, cut_commands, detect_silences, filler_intervals
 from aidivid.ai.toolbox import AITools
 from aidivid.audio.sync import SyncError, decode_mono, estimate_offset
@@ -156,6 +157,7 @@ def install_ai_routes(
             visual_search=extra.searcher is not None,
             stems=extra.stems is not None,
             background_removal=extra.matting is not None,
+            face_tracking=extra.faces is not None,
             speech=extra.speech is not None,
         )
 
@@ -255,6 +257,12 @@ def install_ai_routes(
             raise AIUnavailableError("no hay modelo de búsqueda visual")
         return extra.searcher.find(Path(service.media(media_id).path), query, k, 2.0)
 
+    def track_faces(media_id: str) -> list[Detection]:
+        ref = service.media(media_id)
+        if extra.faces is None or ref.width is None or ref.height is None:
+            raise AIUnavailableError("no hay detector de rostros")
+        return extra.faces.track(ref.path, ref.width, ref.height)
+
     @app.post("/v1/ai/plans", operation_id="planEdit", status_code=201)
     def plan(body: PlanIn, _: Authed) -> PlanOut:
         if llm is None:
@@ -265,6 +273,7 @@ def install_ai_routes(
             silences=silences_of,
             segments=segments_of if transcriber is not None else None,
             find=find_shots if extra.searcher is not None else None,
+            track=track_faces if extra.faces is not None else None,
             offers=offers,
         )
         data = media_context(timeline_to_dict(timeline), service.project().media)

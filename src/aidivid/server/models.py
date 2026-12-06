@@ -282,6 +282,7 @@ class AIStatus(_Strict):
     visual_search: bool = False
     stems: bool = False
     background_removal: bool = False
+    face_tracking: bool = False
     speech: bool = False
 
 

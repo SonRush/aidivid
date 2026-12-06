@@ -6,7 +6,7 @@ Cómo funciona el copiloto multi-paso, la edición por transcripción y el prime
 1. El usuario escribe una petición («quita silencios y muletillas, deja solo la voz y pon subtítulos»).
 2. El LLM local solo puede devolver llamadas de una **lista cerrada** (`copilot.PLAN_TOOLS`, máx. 8 pasos):
    - Básicas: `split_clip`, `delete_clip`, `add_marker`, `add_caption`, `set_clip_gain`.
-   - Edición: `remove_silences`, `remove_fillers` (requiere transcripción), `generate_captions` (transcripción), `reframe_vertical` (9:16 centrado), `find_shots` (CLIP: marca planos o inserta tomas de 3 s).
+   - Edición: `remove_silences`, `remove_fillers` (requiere transcripción), `generate_captions` (transcripción), `reframe_vertical` (9:16; sigue al rostro principal si está YuNet, si no centrado), `find_shots` (CLIP: marca planos o inserta tomas de 3 s).
    - **Ofertas** (generan archivos): `separate_voice`, `synthesize_speech`, `remove_background`. Nunca se ejecutan en el plan: la tarjeta pide confirmación y la UI llama aparte a `/v1/ai/stems`, `/v1/ai/speech` o `/v1/ai/background-removal`.
 3. Cada llamada se valida (tipos, rangos, identificadores existentes) y se calcula **sobre el resultado del paso anterior**. Un paso que falla se omite con su motivo (`skipped`); si ninguno sirve, 422.
 4. El servidor ordena los pasos: primero los cortes, luego el resto, los subtítulos al final (para que sigan al montaje ya recortado) y las ofertas detrás.
@@ -29,7 +29,7 @@ Heurístico: por medio se detectan silencios, se conserva el habla (con 0,15 s d
 Límites: no entiende el contenido (no elige «lo mejor»); solo medios todos de vídeo o todos de audio; sin transiciones ni música; ignora tomas con ruido continuo (no son «silencio»).
 
 ## Límites de los pasos
-- `reframe_vertical` es un recorte fijo 9:16 (centro configurable): no sigue al sujeto porque no se incluye un detector (`SubjectDetector` es solo una interfaz).
+- `reframe_vertical` sigue al rostro más grande (YuNet, MIT, 232 KB en `models/face/`, muestreo cada 0,5 s, suavizado con zona muerta). Sin modelo, o con `center_x` explícito, es un recorte fijo. Solo sigue a **un** sujeto, sin identidad entre cortes; un plano sin rostros queda centrado.
 - `find_shots` marca los planos si el medio ya está en la línea de tiempo; si no, inserta tomas de 3 s al final de la primera pista de vídeo.
 - Los subtítulos de `generate_captions` se crean por segmento de Whisper, sin partir líneas largas.
 

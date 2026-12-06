@@ -940,6 +940,7 @@ components:
         visual_search: { type: boolean, default: false }
         stems: { type: boolean, default: false }
         background_removal: { type: boolean, default: false }
+        face_tracking: { type: boolean, default: false }
         speech: { type: boolean, default: false }
     VisualSearchIn:
       type: object

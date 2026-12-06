@@ -1,6 +1,6 @@
 """Reencuadre automático (F-21): del recorrido de un sujeto a fotogramas clave del recorte.
 
-El detector de rostros/sujetos es un proveedor (no se incluye modelo); aquí solo está la parte
+El detector (YuNet, en `faces.py`) es un proveedor opcional; aquí solo está la parte
 determinista: suavizado con zona muerta y reducción a pocos fotogramas clave.
 """
 
@@ -22,7 +22,9 @@ class Detection:
 
 
 class SubjectDetector(Protocol):
-    def track(self, path: str) -> list[Detection]: ...
+    def track(
+        self, path: str, width: int, height: int, every_s: float = 0.5
+    ) -> list[Detection]: ...
 
 
 def smooth_path(
@@ -42,12 +44,16 @@ def smooth_path(
 
 
 def to_keyframes(
-    path: Sequence[Detection], fps: tuple[int, int], source_in: int, duration: int
+    path: Sequence[Detection],
+    fps: tuple[int, int],
+    source_in: int,
+    duration: int,
+    speed: float = 1.0,
 ) -> list[dict[str, object]]:
     """Fotogramas clave (relativos al clip) con interpolación suave; limitados a MAX_KEYFRAMES."""
     frames: list[tuple[int, float]] = []
     for d in path:
-        frame = round(d.time_s * fps[0] / fps[1]) - source_in
+        frame = round((d.time_s * fps[0] / fps[1] - source_in) / speed)
         if 0 <= frame < duration and (not frames or frame > frames[-1][0]):
             frames.append((frame, round(d.center_x, 4)))
     if not frames:

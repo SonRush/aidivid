@@ -25,7 +25,7 @@ from aidivid.ai.copilot import (
 )
 from aidivid.ai.proposals import Proposal, ProposalError, digest
 from aidivid.ai.providers import LLM, AIUnavailableError, Segment, Word
-from aidivid.ai.reframe import reframe_command
+from aidivid.ai.reframe import Detection, reframe_command, smooth_path, to_keyframes
 from aidivid.ai.silence import Interval, cut_commands, filler_intervals, to_frames
 from aidivid.core.commands import Command, CommandStack
 from aidivid.core.effects import effect_to_dict
@@ -106,6 +106,7 @@ class PlanServices:
     silences: Callable[[str, float, float, float | None], list[Interval]]
     segments: Callable[[str, str | None], list[Segment]] | None = None
     find: Callable[[str, str, int], list[tuple[float, float]]] | None = None
+    track: Callable[[str], list[Detection]] | None = None  # rostro principal por tiempo
     offers: frozenset[str] = frozenset()  # acciones disponibles: separate_voice, ...
 
 
@@ -192,14 +193,25 @@ def _captions(tl: Timeline, a: Mapping[str, object], svc: PlanServices, tag: str
 
 
 def _reframe(tl: Timeline, a: Mapping[str, object], svc: PlanServices, tag: str) -> tuple:  # type: ignore[type-arg]
-    del svc, tag
+    del tag
+    clips = _siblings(tl, str(a["clip_id"]))
+    follow = "center_x" not in a and svc.track is not None
+    path: list[Detection] = []
+    if follow and svc.track is not None:
+        path = smooth_path(svc.track(clips[0].media_id))
     center = float(a.get("center_x", 0.5))  # type: ignore[arg-type]
     commands = []
-    for clip in _siblings(tl, str(a["clip_id"])):
+    followed = 0
+    for clip in clips:
         existing = [effect_to_dict(e) for e in clip.effects]
-        commands.append(
-            reframe_command(clip.id, [{"frame": 0, "value": center}], (9, 16), existing)
-        )
+        keys = to_keyframes(path, tl.fps, clip.source_in, clip.duration, clip.speed) if path else []
+        followed += bool(keys)
+        keys = keys or [{"frame": 0, "value": center}]
+        commands.append(reframe_command(clip.id, keys, (9, 16), existing))
+    if followed:
+        return commands, f"recorte vertical 9:16 siguiendo el rostro ({len(path)} detecciones)"
+    if follow:
+        return commands, "recorte vertical 9:16 centrado (no se detectó ningún rostro)"
     return commands, "recorte vertical 9:16 fijo (sin seguimiento de sujeto)"
 
 

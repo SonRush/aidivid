@@ -822,6 +822,8 @@ export interface components {
             /** @default false */
             background_removal: boolean;
             /** @default false */
+            face_tracking: boolean;
+            /** @default false */
             speech: boolean;
         };
         VisualSearchIn: {
