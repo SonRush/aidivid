@@ -48,3 +48,13 @@ Thumbs.db
 # Playwright
 apps/ui/test-results/
 apps/ui/playwright-report/
+
+# Proyecto de prueba manual creado desde la UI (datos locales del usuario)
+/tests/project.json
+/tests/project.otio
+/tests/journal/
+/tests/cache/
+/tests/media/
+/tests/exports/
+/tests/ai-output/
+/tests/luts/
