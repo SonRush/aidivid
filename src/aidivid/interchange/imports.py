@@ -22,6 +22,7 @@ class ImportedClip:
     start: int
     source_in: int
     duration: int
+    speed: float = 1.0
 
 
 def build_commands(
@@ -52,19 +53,17 @@ def build_commands(
         while clip_id in taken:
             clip_id += "x"
         taken.add(clip_id)
-        commands.append(
-            Command(
-                "insert_clip",
-                {
-                    "id": clip_id,
-                    "track_id": track_id,
-                    "media_id": media_id,
-                    "start": clip.start,
-                    "source_in": clip.source_in,
-                    "duration": clip.duration,
-                },
-            )
-        )
+        args: dict[str, object] = {
+            "id": clip_id,
+            "track_id": track_id,
+            "media_id": media_id,
+            "start": clip.start,
+            "source_in": clip.source_in,
+            "duration": clip.duration,
+        }
+        if clip.speed != 1.0:
+            args["speed"] = clip.speed
+        commands.append(Command("insert_clip", args))
     if not commands:
         raise InterchangeError("no hay clips que importar")
     return commands

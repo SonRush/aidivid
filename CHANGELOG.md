@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- La EDL lleva la velocidad del clip (efecto de movimiento `M2`) y el tramo real del medio; al importar se recupera (`insert_clip` acepta `speed`). FCPXML sigue sin llevarla.
 - Reencuadre vertical que sigue al rostro (F-21): detector YuNet (MIT, 232 KB, descargado con tu permiso a `models/face/`, registrado en `tools/manifest.toml`) con `onnxruntime`; el copiloto lo usa si omites `center_x`. Probado con tu video (19 de 20 muestras con rostro, 0,4 s). `AIStatus.face_tracking` indica si está disponible.
 - Osciloscopios (F-10): `GET /v1/scopes?kind=waveform|vectorscope|histogram&frame=N` devuelve un PNG calculado con ffmpeg sobre el fotograma ya renderizado (con color, efectos y transiciones). El monitor tiene un selector «Osciloscopios» que se refresca al parar el cabezal o editar.
 - Proxies de previsualización (F-05): `POST /v1/media/{id}/proxy` genera en segundo plano una copia 540p (en `cache/proxies/`) de los videos de 1080p o más; `GET /v1/media/{id}/stream?proxy=true` la sirve si existe (si no, el original). El monitor la pide y la usa solo; la exportación siempre usa el original.

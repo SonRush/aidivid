@@ -439,7 +439,7 @@ def install_ai_routes(
                 events = parse_edl(body.text, timeline.fps)
                 clips = [
                     ImportedClip(e.track_id, e.kind, e.clip_name or e.reel, e.start,
-                                 e.source_in, e.duration)
+                                 e.source_in, e.duration, e.speed)
                     for e in events
                 ]  # fmt: skip
             else:

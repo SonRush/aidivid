@@ -66,6 +66,7 @@ def _insert_clip(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
         start=_int(a, "start"),
         source_in=_int(a, "source_in"),
         duration=_int(a, "duration"),
+        speed=_number_arg(a, "speed", MIN_SPEED, MAX_SPEED) if "speed" in a else 1.0,
     )
     return tl.replace_track(with_clips(track, (*track.clips, clip)))
 
