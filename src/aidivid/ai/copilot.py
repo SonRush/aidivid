@@ -98,6 +98,13 @@ HIGH_LEVEL: Mapping[str, Tool] = {
         low={"center_x": 0.0},
         high={"center_x": 1.0},
     ),
+    "suggest_broll": _t(
+        "suggest_broll",
+        {"clip_id": str},
+        {"clip_id"},
+        "propone tomas de apoyo (B-roll) de la biblioteca segun lo que se dice en el clip",
+        "analysis",
+    ),
     "find_shots": _t(
         "find_shots",
         {"media_id": str, "query": str, "k": int},
@@ -158,6 +165,7 @@ _INTENT_WORDS: Mapping[str, str] = {
     "reframe_vertical": (
         r"vertical|9:16|tiktok|reel|short|stor(y|ies)|reencuadr|reframe|portrait|movil"
     ),
+    "suggest_broll": r"b-?roll|apoyo|cobertura|ilustr|imagenes? de (apoyo|recurso)|recurso",
     "find_shots": r"busc|encuentr|plano|find|search|shot|donde (sale|aparece)|muestr",
     "separate_voice": r"\bvoz\b|vocal|voice|stem|separ|aisl|acapella|musica|instrument|ruido",
     "synthesize_speech": r"locu|narra|voz en off|tts|bdic|habla|speech|voiceover|bleeb|genera.*voz",

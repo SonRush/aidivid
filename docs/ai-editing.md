@@ -6,7 +6,7 @@ Cómo funciona el copiloto multi-paso, la edición por transcripción y el prime
 1. El usuario escribe una petición («quita silencios y muletillas, deja solo la voz y pon subtítulos»).
 2. El LLM local solo puede devolver llamadas de una **lista cerrada** (`copilot.PLAN_TOOLS`, máx. 8 pasos):
    - Básicas: `split_clip`, `delete_clip`, `add_marker`, `add_caption`, `set_clip_gain`.
-   - Edición: `remove_silences`, `remove_fillers` (requiere transcripción), `generate_captions` (transcripción), `reframe_vertical` (9:16; sigue al rostro principal si está YuNet, si no centrado), `find_shots` (CLIP: marca planos o inserta tomas de 3 s).
+   - Edición: `remove_silences`, `remove_fillers` (requiere transcripción), `generate_captions` (transcripción), `reframe_vertical` (9:16; sigue al rostro principal si está YuNet, si no centrado), `find_shots` (CLIP: marca planos o inserta tomas de 3 s), `suggest_broll` (tomas de apoyo de la biblioteca según lo que se dice).
    - **Ofertas** (generan archivos): `separate_voice`, `synthesize_speech`, `remove_background`. Nunca se ejecutan en el plan: la tarjeta pide confirmación y la UI llama aparte a `/v1/ai/stems`, `/v1/ai/speech` o `/v1/ai/background-removal`.
 3. Cada llamada se valida (tipos, rangos, identificadores existentes) y se calcula **sobre el resultado del paso anterior**. Un paso que falla se omite con su motivo (`skipped`); si ninguno sirve, 422.
 4. El servidor ordena los pasos: primero los cortes, luego el resto, los subtítulos al final (para que sigan al montaje ya recortado) y las ofertas detrás.

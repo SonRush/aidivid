@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- B-roll automático (F-22): herramienta `suggest_broll` del copiloto. Para cada frase del clip busca con CLIP en los demás videos del proyecto y propone hasta 6 tomas de 3 s en una pista nueva y silenciada; es un plan revisable y se deshace de una vez. Límite: CLIP entiende mejor el inglés, así que con voz en español las coincidencias son más flojas (umbral 0,18); necesita transcripción y velocidad 1.
 - Rampas de velocidad (F-08): comando `speed_ramp` (de una velocidad a otra en 2–16 escalones) que trocea el clip en clips consecutivos y desplaza los siguientes; audio sincronizado y exportación comprobada. Control «Rampa de velocidad» en Propiedades. Es escalonada, no una curva continua.
 - Color (F-10): efectos `hsl` (cualificador por banda de color: tono, saturación, intensidad) y `color_balance` (sombras/medios/luces por canal), más un panel «Color» en Propiedades con brillo, contraste y saturación. La pila de efectos es la cadena de nodos en serie; no hay grafo de nodos en paralelo ni máscaras.
 - La EDL lleva la velocidad del clip (efecto de movimiento `M2`) y el tramo real del medio; al importar se recupera (`insert_clip` acepta `speed`). FCPXML sigue sin llevarla.

@@ -7,8 +7,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from aidivid.ai.copilot import CopilotError, parse_plan_calls
 from aidivid.ai.faces import SIZE, FaceTracker, decode, main_face, nms
 from aidivid.ai.planner import PlanServices, build_plan
+from aidivid.ai.providers import Segment
 from aidivid.ai.reframe import Detection
 from aidivid.core.commands import Command
 from aidivid.core.project import MediaRef
@@ -91,3 +93,45 @@ def test_real_model_runs_and_finds_no_face_in_a_plain_clip(sample_video: Path) -
     tracker = FaceTracker("ffmpeg", MODEL)
     assert tracker.track(str(sample_video), 320, 240, every_s=1.0) == []
     assert SIZE == 640
+
+
+def _broll_services(scores: dict[str, float]) -> tuple[Timeline, PlanServices]:
+    refs = {
+        "m1": MediaRef("m1", "main.mp4", "video", "f1", 20.0),
+        "m2": MediaRef("m2", "city.mp4", "video", "f2", 30.0),
+        "m3": MediaRef("m3", "sea.mp4", "video", "f3", 30.0),
+    }
+    tl = Timeline(fps=(30, 1), tracks=(Track("V1", "video", (Clip("c1", "m1", 0, 0, 600),)),))
+    segments = [Segment("la ciudad de noche", 1.0, 5.0), Segment("ok", 6.0, 6.5),
+                Segment("el mar en calma", 8.0, 12.0)]  # fmt: skip
+
+    def find(media_id: str, query: str, k: int) -> list[tuple[float, float]]:
+        return [(4.0, scores.get(f"{media_id}:{query}", 0.05))]
+
+    svc = PlanServices(
+        media=refs.__getitem__,
+        silences=lambda *_: [],
+        segments=lambda media_id, lang: segments,
+        find=find,
+        library=lambda: list(refs.values()),
+    )
+    return tl, svc
+
+
+def test_broll_picks_the_best_library_shot_for_each_sentence() -> None:
+    tl, svc = _broll_services({"m2:la ciudad de noche": 0.3, "m3:el mar en calma": 0.28})
+    plan = build_plan(
+        "b-roll", parse_plan_calls(calls(("suggest_broll", {"clip_id": "c1"}))), tl, svc
+    )
+    step = plan.steps[0]
+    inserts = [c for c in step.commands if c.op == "insert_clip"]
+    assert [c.args["media_id"] for c in inserts] == ["m2", "m3"]  # la frase corta «ok» se omite
+    assert inserts[0].args["start"] == 30  # empieza donde empieza la frase (1 s)
+    assert step.commands[0].op == "add_track"
+    assert step.commands[1].args["muted"] is True  # el B-roll no mezcla su audio
+
+
+def test_broll_skips_weak_matches() -> None:
+    tl, svc = _broll_services({})
+    with pytest.raises(CopilotError, match="ilustra"):
+        build_plan("b-roll", parse_plan_calls(calls(("suggest_broll", {"clip_id": "c1"}))), tl, svc)

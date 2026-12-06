@@ -274,6 +274,7 @@ def install_ai_routes(
             segments=segments_of if transcriber is not None else None,
             find=find_shots if extra.searcher is not None else None,
             track=track_faces if extra.faces is not None else None,
+            library=lambda: service.project().media,
             offers=offers,
         )
         data = media_context(timeline_to_dict(timeline), service.project().media)

@@ -106,6 +106,7 @@ class PlanServices:
     silences: Callable[[str, float, float, float | None], list[Interval]]
     segments: Callable[[str, str | None], list[Segment]] | None = None
     find: Callable[[str, str, int], list[tuple[float, float]]] | None = None
+    library: Callable[[], Sequence[MediaRef]] | None = None  # medios del proyecto (B-roll)
     track: Callable[[str], list[Detection]] | None = None  # rostro principal por tiempo
     offers: frozenset[str] = frozenset()  # acciones disponibles: separate_voice, ...
 
@@ -273,12 +274,74 @@ def _shots(tl: Timeline, a: Mapping[str, object], svc: PlanServices, tag: str) -
     return commands, summary
 
 
+BROLL_MIN_SCORE = 0.18  # similitud CLIP mínima para proponer una toma de apoyo
+BROLL_MAX = 6
+BROLL_MIN_SEGMENT_S = 1.5
+
+
+def _broll(tl: Timeline, a: Mapping[str, object], svc: PlanServices, tag: str) -> tuple:  # type: ignore[type-arg]
+    """B-roll (F-22): por cada frase de un clip busca en la biblioteca una toma que la ilustre."""
+    if svc.find is None or svc.library is None:
+        raise PlanStepError("no hay modelo de búsqueda visual instalado")
+    clip = tl.find_clip(str(a["clip_id"]))[1]
+    segments = _need_segments(svc)(clip.media_id, _lang(a))
+    library = [m for m in svc.library() if m.kind == "video" and m.id != clip.media_id]
+    if not library:
+        raise PlanStepError("la biblioteca no tiene otros videos para usar como B-roll")
+    length = to_frames(SHOT_SECONDS, tl.fps)
+    found: list[tuple[float, int, int, MediaRef, int]] = []  # puntuación, inicio, duración, ...
+    for seg in segments:
+        text = seg.text.strip()
+        start = clip.start + to_frames(seg.start, tl.fps) - clip.source_in
+        end = min(clip.end, clip.start + to_frames(seg.end, tl.fps) - clip.source_in)
+        start = max(start, clip.start)
+        if not text or seg.end - seg.start < BROLL_MIN_SEGMENT_S or end - start < 1:
+            continue
+        best: tuple[float, MediaRef, float] | None = None
+        for ref in library:
+            hits = svc.find(ref.id, text, 1)
+            if hits and (best is None or hits[0][1] > best[0]):
+                best = (hits[0][1], ref, hits[0][0])
+        if best is None or best[0] < BROLL_MIN_SCORE:
+            continue
+        score, ref, second = best
+        source_in = max(0, to_frames(second, tl.fps) - length // 3)
+        total = to_frames(ref.duration_s or 0.0, tl.fps)
+        duration = min(length, end - start, (total - source_in) if total else length)
+        if duration >= 1:
+            found.append((score, start, duration, ref, source_in))
+    if not found:
+        raise PlanStepError("ninguna toma de la biblioteca ilustra lo que se dice en este clip")
+    chosen = sorted(sorted(found, key=lambda f: -f[0])[:BROLL_MAX], key=lambda f: f[1])
+    track_id = f"{tag}-broll"
+    commands = [
+        Command("add_track", {"id": track_id, "kind": "video"}),
+        Command("set_track_audio", {"track_id": track_id, "muted": True}),
+    ]
+    for n, (_score, start, duration, ref, source_in) in enumerate(chosen):
+        commands.append(
+            Command(
+                "insert_clip",
+                {
+                    "id": f"{tag}-b{n}",
+                    "track_id": track_id,
+                    "media_id": ref.id,
+                    "start": start,
+                    "source_in": source_in,
+                    "duration": duration,
+                },
+            )
+        )
+    return commands, f"{len(chosen)} toma(s) de apoyo sobre el clip, en una pista nueva y sin audio"
+
+
 _BUILDERS: Mapping[str, Callable[..., tuple]] = {  # type: ignore[type-arg]
     "remove_silences": _remove_silences,
     "remove_fillers": _remove_fillers,
     "generate_captions": _captions,
     "reframe_vertical": _reframe,
     "find_shots": _shots,
+    "suggest_broll": _broll,
 }
 _TITLES = {
     "remove_silences": "Quitar silencios",
@@ -286,6 +349,7 @@ _TITLES = {
     "generate_captions": "Generar subtítulos",
     "reframe_vertical": "Recorte vertical",
     "find_shots": "Buscar planos",
+    "suggest_broll": "Proponer B-roll",
     "separate_voice": "Separar voz y resto",
     "synthesize_speech": "Generar locución",
     "remove_background": "Quitar fondo",
@@ -334,7 +398,9 @@ def _resolve_clip_id(tl: Timeline, call: ParsedCall) -> ParsedCall:
     return replace(call, args={**call.args, "clip_id": pick.id})
 
 
-_NEEDS_NORMAL_SPEED = frozenset({"remove_silences", "remove_fillers", "generate_captions"})
+_NEEDS_NORMAL_SPEED = frozenset(
+    {"remove_silences", "remove_fillers", "generate_captions", "suggest_broll"}
+)
 
 
 def _edit_step(call: ParsedCall, tl: Timeline, svc: PlanServices) -> tuple[PlanStep, Timeline]:
