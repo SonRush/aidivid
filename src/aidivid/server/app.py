@@ -7,6 +7,7 @@ import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -212,6 +213,12 @@ def create_app(
             raise ApiError(404, "No existe", "El archivo del medio ya no está en su ruta")
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         return FileResponse(path, media_type=mime)  # Starlette atiende Range y 416
+
+    @app.get("/v1/scopes", operation_id="getScope")
+    def get_scope(
+        _: AuthedMedia, kind: Literal["waveform", "vectorscope", "histogram"], frame: int = 0
+    ) -> FileResponse:
+        return FileResponse(service.scope(kind, max(0, frame)), media_type="image/png")
 
     @app.post("/v1/media/{media_id}/proxy", operation_id="createProxy", status_code=202)
     def create_proxy(media_id: str, _: Authed) -> ProxyOut:

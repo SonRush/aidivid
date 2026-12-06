@@ -24,6 +24,7 @@ from aidivid.obs import log_event
 from aidivid.render.errors import RenderError
 from aidivid.render.plan import RenderPlan, build_plan
 from aidivid.render.proxy import ensure_proxy, needs_proxy, proxy_path
+from aidivid.render.scopes import render_scope
 from aidivid.server.problems import ApiError
 from aidivid.storage import (
     append_journal,
@@ -270,6 +271,18 @@ class ProjectService:
             return ensure_waveform(self._require()[0] / "cache", ref)
         except MediaError as exc:
             raise ApiError(404, "Sin forma de onda", str(exc)) from exc
+
+    def scope(self, kind: str, frame: int) -> Path:
+        """PNG del osciloscopio del fotograma `frame` (se recalcula: depende de toda la edición)."""
+        plan = self.render_plan()
+        folder, _ = self._require()
+        out_dir = folder / "cache" / "scopes"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        target = out_dir / f"{kind}.png"
+        try:
+            return render_scope(plan, kind, frame, target)
+        except RenderError as exc:
+            raise ApiError(422, "No se pudo calcular el osciloscopio", str(exc)) from exc
 
     def proxy_status(self, media_id: str) -> str:
         """`unneeded` (el original ya es ligero), `ready`, `running` o `missing`."""

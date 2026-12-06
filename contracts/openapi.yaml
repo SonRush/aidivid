@@ -189,6 +189,27 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "416": { description: Rango no satisfacible }
+  /v1/scopes:
+    get:
+      operationId: getScope
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      summary: Osciloscopio PNG (forma de onda, vectorscopio o histograma) de un fotograma de la línea de tiempo (F-10)
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema: { enum: [waveform, vectorscope, histogram] }
+        - name: frame
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200": { description: Imagen PNG }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
   /v1/media/{media_id}/proxy:
     post:
       operationId: createProxy

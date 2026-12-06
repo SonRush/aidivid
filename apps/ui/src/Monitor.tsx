@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api, type Media, type Timeline } from "./api/client";
 import { useI18n } from "./i18n";
+import { Scopes } from "./Scopes";
 import { timecode } from "./time";
 
 type Clip = Timeline["tracks"][number]["clips"][number];
@@ -173,6 +174,7 @@ export function Monitor({ timeline, media, selectedMedia, mode, playhead, playin
           {timecode(playhead, fps)} / {timecode(duration, fps)}
         </output>
       </div>
+      {mode === "program" && <Scopes frame={playhead} playing={playing} timeline={timeline} />}
     </section>
   );
 }

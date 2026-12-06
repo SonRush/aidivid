@@ -70,6 +70,7 @@ ignore = ["PLR2004", "PLR0913", "PLR0917"]
 "src/aidivid/server/app.py" = ["PLR0915"]
 "src/aidivid/server/ai_routes.py" = ["PLR0915"]
 "src/aidivid/render/profiles.py" = ["E501"]
+"tools/**" = ["E501", "RUF028"]
 "tests/**" = ["S101", "S603", "S607", "PLR0913", "E501"]
 
 [tool.mypy]

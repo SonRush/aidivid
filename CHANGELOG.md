@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- Osciloscopios (F-10): `GET /v1/scopes?kind=waveform|vectorscope|histogram&frame=N` devuelve un PNG calculado con ffmpeg sobre el fotograma ya renderizado (con color, efectos y transiciones). El monitor tiene un selector «Osciloscopios» que se refresca al parar el cabezal o editar.
 - Proxies de previsualización (F-05): `POST /v1/media/{id}/proxy` genera en segundo plano una copia 540p (en `cache/proxies/`) de los videos de 1080p o más; `GET /v1/media/{id}/stream?proxy=true` la sirve si existe (si no, el original). El monitor la pide y la usa solo; la exportación siempre usa el original.
 - Monitor: dibuja subtítulos, títulos y tercios inferiores mientras editas y reproduce los clips a su velocidad. Los subtítulos conservan su posición en la línea de tiempo: tras cambiar la velocidad de un clip conviene regenerarlos.
 - Velocidad del clip (F-08): comando `set_clip_speed` (0.25×–4×); la duración en la línea se reajusta y el audio acompaña (`atempo` encadenado). Cortar y recortar un clip con velocidad mantiene el medio sincronizado; se guarda en OTIO y aparece en `/v1/timeline`. Selector «Velocidad del clip» en Propiedades. Límites: silencios, muletillas y subtítulos automáticos exigen velocidad 1; EDL/FCPXML no llevan la velocidad todavía.

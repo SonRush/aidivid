@@ -178,6 +178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Osciloscopio PNG (forma de onda, vectorscopio o histograma) de un fotograma de la línea de tiempo (F-10) */
+        get: operations["getScope"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{media_id}/proxy": {
         parameters: {
             query?: never;
@@ -1440,6 +1457,30 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getScope: {
+        parameters: {
+            query: {
+                kind: "waveform" | "vectorscope" | "histogram";
+                frame?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen PNG */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
         };
     };
     getProxy: {
