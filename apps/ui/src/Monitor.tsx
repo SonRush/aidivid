@@ -89,7 +89,9 @@ export function Monitor({ timeline, media, selectedMedia, mode, playhead, playin
         if (!el.paused) el.pause();
         return;
       }
-      const target = (hit.clip.source_in + playhead - hit.clip.start) / fps;
+      const speed = hit.clip.speed ?? 1;
+      const target = (hit.clip.source_in + (playhead - hit.clip.start) * speed) / fps;
+      if (el.playbackRate !== speed) el.playbackRate = speed;
       if (Math.abs(el.currentTime - target) > (playing ? 0.3 : 0.02)) el.currentTime = target;
       el.muted = hit.track.muted;
       el.volume = linear(hit.track.volume_db + hit.clip.gain_db);
@@ -123,6 +125,14 @@ export function Monitor({ timeline, media, selectedMedia, mode, playhead, playin
           className={showImage ? "hidden" : undefined}
         />
         <audio ref={audio} src={audioSrc} onLoadedData={() => setLoaded(loaded + 1)} />
+        {mode === "program" &&
+          (timeline?.captions ?? [])
+            .filter((c) => c.start <= playhead && playhead < c.start + c.duration)
+            .map((c) => (
+              <div key={c.id} className={`caption-live ${c.style}`} data-testid="caption-live">
+                {c.text}
+              </div>
+            ))}
       </div>
       <div className="transport" role="toolbar" aria-label={t("monitor")}>
         <button onClick={() => onSeek(0)} aria-label={t("toStart")} title={t("toStart")}>

@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 Versión del paquete: 0.1.0 (sin etiquetar: falta tu clave de firma).
 
 ### Añadido
+- Monitor: dibuja subtítulos, títulos y tercios inferiores mientras editas y reproduce los clips a su velocidad. Los subtítulos conservan su posición en la línea de tiempo: tras cambiar la velocidad de un clip conviene regenerarlos.
 - Velocidad del clip (F-08): comando `set_clip_speed` (0.25×–4×); la duración en la línea se reajusta y el audio acompaña (`atempo` encadenado). Cortar y recortar un clip con velocidad mantiene el medio sincronizado; se guarda en OTIO y aparece en `/v1/timeline`. Selector «Velocidad del clip» en Propiedades. Límites: silencios, muletillas y subtítulos automáticos exigen velocidad 1; EDL/FCPXML no llevan la velocidad todavía.
 - Transiciones (F-07): efecto `crossfade` del clip entrante (1–300 fotogramas): funde con el clip anterior pegado en la misma pista, sin acortar la duración total; el audio también se cruza. Control «Transición con el clip anterior» en Propiedades.
 - Reencuadre vertical: exporta un lienzo 9:16 real; el QC avisa de clips que piden más que el medio; las imágenes dañadas se rechazan al importar; quitar fondo solo acepta imágenes; el plan del copiloto prueba otros clips si el elegido no tiene silencios.
