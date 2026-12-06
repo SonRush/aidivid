@@ -120,5 +120,7 @@ export const api = {
   synthesizeSpeech: (text: string) => call<{ files: string[] }>("POST", "/v1/ai/speech", { text }),
   waveformUrl: (id: string) => `/v1/media/${id}/waveform`,
   thumbnailUrl: (id: string) => `/v1/media/${id}/thumbnail`,
-  streamUrl: (id: string) => `/v1/media/${id}/stream`,
+  streamUrl: (id: string, proxy = false) => `/v1/media/${id}/stream${proxy ? "?proxy=true" : ""}`,
+  proxy: (id: string) => call<{ status: "unneeded" | "missing" | "running" | "ready" }>("POST", `/v1/media/${id}/proxy`),
+  proxyStatus: (id: string) => call<{ status: "unneeded" | "missing" | "running" | "ready" }>("GET", `/v1/media/${id}/proxy`),
 };

@@ -178,6 +178,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/media/{media_id}/proxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado del proxy del medio */
+        get: operations["getProxy"];
+        put?: never;
+        /** Genera en segundo plano un proxy ligero (540p) para previsualizar medios grandes (F-05) */
+        post: operations["createProxy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{media_id}/waveform": {
         parameters: {
             query?: never;
@@ -1065,6 +1083,10 @@ export interface components {
             /** @description Sonoridad integrada objetivo (dos pasadas, loudnorm lineal) */
             loudness_lufs?: number | null;
         };
+        Proxy: {
+            /** @enum {unknown} */
+            status: "unneeded" | "missing" | "running" | "ready";
+        };
         Export: {
             /** Format: uuid */
             id: string;
@@ -1381,7 +1403,10 @@ export interface operations {
     };
     streamMedia: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Si es true y el proxy existe, sirve la copia ligera (solo previsualización). */
+                proxy?: boolean;
+            };
             header?: {
                 Range?: string;
             };
@@ -1415,6 +1440,56 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    getProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: components["parameters"]["MediaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado del proxy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proxy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createProxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: components["parameters"]["MediaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado del proxy */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proxy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getWaveform: {

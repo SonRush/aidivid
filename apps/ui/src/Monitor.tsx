@@ -42,6 +42,7 @@ export function Monitor({ timeline, media, selectedMedia, mode, playhead, playin
   const pos = useRef(0);
   const head = useRef(playhead);
   const [loaded, setLoaded] = useState(0);
+  const [proxied, setProxied] = useState<ReadonlySet<string>>(new Set());
   head.current = playhead;
 
   const duration = timeline?.duration ?? 0;
@@ -51,8 +52,32 @@ export function Monitor({ timeline, media, selectedMedia, mode, playhead, playin
   const aMedia = a ? media.find((m) => m.id === a.clip.media_id) : undefined;
   const shown = mode === "source" ? selectedMedia : vMedia;
   const showImage = shown?.kind === "image";
-  const videoSrc = shown && !showImage ? api.streamUrl(shown.id) : undefined;
+  const videoSrc = shown && !showImage ? api.streamUrl(shown.id, proxied.has(shown.id)) : undefined;
   const audioSrc = aMedia ? api.streamUrl(aMedia.id) : undefined;
+
+  // Medios grandes (≥ 1080p): se pide un proxy ligero y, cuando está listo, el monitor lo usa.
+  // La exportación siempre usa el original.
+  const bigId = shown && shown.kind === "video" && (shown.height ?? 0) >= 1080 ? shown.id : null;
+  useEffect(() => {
+    if (!bigId || proxied.has(bigId)) return;
+    let alive = true;
+    let timer = 0;
+    const poll = async () => {
+      try {
+        const s = await api.proxy(bigId);
+        if (!alive) return;
+        if (s.status === "ready") setProxied((old) => new Set(old).add(bigId));
+        else if (s.status === "running" || s.status === "missing") timer = window.setTimeout(poll, 2500);
+      } catch {
+        /* sin proxy se sigue con el original */
+      }
+    };
+    void poll();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [bigId, proxied]);
 
   // Reloj de reproducción: avanza el cabezal a la velocidad real.
   useEffect(() => {

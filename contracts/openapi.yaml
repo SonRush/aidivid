@@ -178,12 +178,46 @@ paths:
           in: header
           required: false
           schema: { type: string, pattern: "^bytes=\\d*-\\d*$" }
+        - name: proxy
+          in: query
+          required: false
+          description: Si es true y el proxy existe, sirve la copia ligera (solo previsualización).
+          schema: { type: boolean, default: false }
       responses:
         "200": { description: Contenido completo }
         "206": { description: Contenido parcial }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "416": { description: Rango no satisfacible }
+  /v1/media/{media_id}/proxy:
+    post:
+      operationId: createProxy
+      summary: Genera en segundo plano un proxy ligero (540p) para previsualizar medios grandes (F-05)
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "202":
+          description: Estado del proxy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proxy" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      operationId: getProxy
+      summary: Estado del proxy del medio
+      parameters:
+        - $ref: "#/components/parameters/MediaId"
+      responses:
+        "200":
+          description: Estado del proxy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proxy" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /v1/media/{media_id}/waveform:
     get:
       operationId: getWaveform
@@ -1284,6 +1318,11 @@ components:
           minimum: -70
           maximum: -5
           description: Sonoridad integrada objetivo (dos pasadas, loudnorm lineal)
+    Proxy:
+      type: object
+      required: [status]
+      properties:
+        status: { enum: [unneeded, missing, running, ready] }
     Export:
       type: object
       required: [id, profile, status, progress]

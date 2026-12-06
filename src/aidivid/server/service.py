@@ -21,7 +21,9 @@ from aidivid.media.probe import MediaError, probe_media
 from aidivid.media.thumbs import ensure_thumbnail
 from aidivid.media.waveform import ensure_waveform
 from aidivid.obs import log_event
+from aidivid.render.errors import RenderError
 from aidivid.render.plan import RenderPlan, build_plan
+from aidivid.render.proxy import ensure_proxy, needs_proxy, proxy_path
 from aidivid.server.problems import ApiError
 from aidivid.storage import (
     append_journal,
@@ -51,6 +53,7 @@ class ProjectService:
         self._folder: Path | None = None
         self._project: Project | None = None
         self._stack = CommandStack()
+        self._proxying: set[str] = set()
 
     def _require(self) -> tuple[Path, Project]:
         if self._folder is None or self._project is None:
@@ -267,6 +270,45 @@ class ProjectService:
             return ensure_waveform(self._require()[0] / "cache", ref)
         except MediaError as exc:
             raise ApiError(404, "Sin forma de onda", str(exc)) from exc
+
+    def proxy_status(self, media_id: str) -> str:
+        """`unneeded` (el original ya es ligero), `ready`, `running` o `missing`."""
+        folder, _ = self._require()
+        ref = self.media(media_id)
+        if not needs_proxy(ref):
+            return "unneeded"
+        if proxy_path(folder / "cache", ref).is_file():
+            return "ready"
+        with self._lock:
+            return "running" if media_id in self._proxying else "missing"
+
+    def proxy_file(self, media_id: str) -> Path | None:
+        folder, _ = self._require()
+        ref = self.media(media_id)
+        path = proxy_path(folder / "cache", ref)
+        return path if needs_proxy(ref) and path.is_file() else None
+
+    def start_proxy(self, media_id: str) -> str:
+        """Genera el proxy en un hilo (con tiempo máximo); devuelve el estado resultante."""
+        status = self.proxy_status(media_id)
+        if status != "missing":
+            return status
+        folder, _ = self._require()
+        ref = self.media(media_id)
+        with self._lock:
+            self._proxying.add(media_id)
+
+        def work() -> None:
+            try:
+                ensure_proxy(folder / "cache", ref)
+            except (RenderError, OSError) as exc:
+                log_event("proxy_failed", media=media_id, reason=str(exc)[:200])
+            finally:
+                with self._lock:
+                    self._proxying.discard(media_id)
+
+        threading.Thread(target=work, name=f"proxy-{media_id[:8]}", daemon=True).start()
+        return "running"
 
     # -------------------------------------------------------------------- render
     def render_plan(self) -> RenderPlan:

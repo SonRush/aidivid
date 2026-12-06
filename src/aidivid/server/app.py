@@ -35,6 +35,7 @@ from aidivid.server.models import (
     OpenProject,
     ProfileOut,
     ProjectOut,
+    ProxyOut,
     TimelineOut,
     TransactionIn,
 )
@@ -201,13 +202,24 @@ def create_app(
         return FileResponse(service.thumbnail(media_id), media_type="image/jpeg")
 
     @app.get("/v1/media/{media_id}/stream", operation_id="streamMedia")
-    def stream_media(media_id: str, _: AuthedMedia) -> FileResponse:
+    def stream_media(media_id: str, _: AuthedMedia, proxy: bool = False) -> FileResponse:
         ref = service.media(media_id)
         path = Path(ref.path)
+        lighter = service.proxy_file(media_id) if proxy else None
+        if lighter is not None:  # previsualización ligera; la exportación usa el original
+            return FileResponse(lighter, media_type="video/mp4")
         if not path.is_file():
             raise ApiError(404, "No existe", "El archivo del medio ya no está en su ruta")
         mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         return FileResponse(path, media_type=mime)  # Starlette atiende Range y 416
+
+    @app.post("/v1/media/{media_id}/proxy", operation_id="createProxy", status_code=202)
+    def create_proxy(media_id: str, _: Authed) -> ProxyOut:
+        return ProxyOut(status=service.start_proxy(media_id))  # type: ignore[arg-type]
+
+    @app.get("/v1/media/{media_id}/proxy", operation_id="getProxy")
+    def get_proxy(media_id: str, _: Authed) -> ProxyOut:
+        return ProxyOut(status=service.proxy_status(media_id))  # type: ignore[arg-type]
 
     @app.get("/v1/media/{media_id}/waveform", operation_id="getWaveform")
     def get_waveform(media_id: str, _: AuthedMedia) -> FileResponse:

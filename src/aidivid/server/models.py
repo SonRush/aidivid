@@ -142,6 +142,10 @@ class CreateExport(_Strict):
     loudness_lufs: float | None = Field(default=None, ge=-70, le=-5)
 
 
+class ProxyOut(_Strict):
+    status: Literal["unneeded", "missing", "running", "ready"]
+
+
 class ExportOut(_Strict):
     id: str
     profile: str
