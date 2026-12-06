@@ -238,7 +238,7 @@ export function Editor({ project, onClose }: Props) {
 
       <aside className="rightcol">
         <Inspector timeline={timeline} media={media} clipId={selectedClip} fps={fps} onCommand={(op, args) => void run(op, args)} onDeselect={() => setSelectedClip(null)} />
-        <AssistantDock timeline={timeline} selectedClip={selectedClip} onTimeline={setTimeline} onError={fail} />
+        <AssistantDock timeline={timeline} media={media} selectedClip={selectedClip} onTimeline={setTimeline} onError={fail} />
       </aside>
 
       <ExportDialog open={dialog === "export"} duration={duration} onClose={() => setDialog(null)} onError={fail} />
