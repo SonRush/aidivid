@@ -500,6 +500,133 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/Invalid" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/plans:
+    post:
+      operationId: planEdit
+      summary: El copiloto planea una edición de VARIOS pasos revisables (F-16); no modifica nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/plans/{plan_id}:
+    get:
+      operationId: getPlan
+      summary: Consulta un plan pendiente de revisión
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: discardPlan
+      summary: Descarta un plan (no cambia el proyecto)
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204": { description: Descartado }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/ai/plans/{plan_id}/apply:
+    post:
+      operationId: applyPlan
+      summary: Aplica los pasos de edición elegidos como UNA transacción con un solo Deshacer
+      description: Las ofertas (separar voz, locución, quitar fondo) no se aplican aquí; la UI las lanza aparte tras confirmar.
+      parameters:
+        - name: plan_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanApplyIn" }
+      responses:
+        "200":
+          description: Timeline resultante
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Timeline" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/ai/transcript-words:
+    post:
+      operationId: transcribeWords
+      summary: Transcribe un medio y devuelve palabras con tiempos (edición estilo Descript)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TranscribeIn" }
+      responses:
+        "200":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TranscriptWords" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/transcript-edit-proposals:
+    post:
+      operationId: proposeTranscriptEdit
+      summary: Propone los cortes que borran un rango de palabras de un clip; no modifica nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TranscriptEditIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /v1/ai/first-cut-proposals:
+    post:
+      operationId: proposeFirstCut
+      summary: Propone un primer corte automático (quita silencios, ordena, limita la duración); no modifica nada
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FirstCutIn" }
+      responses:
+        "201":
+          description: Resultado
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Proposal" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/Invalid" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /v1/ai/proposals/{proposal_id}:
     get:
       operationId: getProposal
@@ -845,6 +972,123 @@ components:
           items: { $ref: "#/components/schemas/Segment" }
         srt: { type: string }
         vtt: { type: string }
+    PlanIn:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request: { type: string, minLength: 1, maxLength: 1000 }
+    PlanApplyIn:
+      type: object
+      additionalProperties: false
+      properties:
+        through:
+          type: [integer, "null"]
+          minimum: 1
+          description: Aplica solo los primeros N pasos (por defecto, todos)
+    PlanOffer:
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action: { enum: [separate_voice, synthesize_speech, remove_background] }
+        media_id: { type: [string, "null"] }
+        text: { type: [string, "null"] }
+    PlanStep:
+      type: object
+      additionalProperties: false
+      required: [tool, title, summary, kind, commands, duration_before, duration_after]
+      properties:
+        tool: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        kind: { enum: [edit, offer] }
+        commands:
+          type: array
+          items: { $ref: "#/components/schemas/Command" }
+        duration_before: { type: integer }
+        duration_after: { type: integer }
+        offer: { oneOf: [{ $ref: "#/components/schemas/PlanOffer" }, { type: "null" }] }
+    SkippedStep:
+      type: object
+      additionalProperties: false
+      required: [tool, reason]
+      properties:
+        tool: { type: string }
+        reason: { type: string }
+    Plan:
+      type: object
+      additionalProperties: false
+      required: [id, request, steps, skipped, warnings, duration_before, duration_after, saved_frames]
+      properties:
+        id: { type: string }
+        request: { type: string }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/PlanStep" }
+        skipped:
+          type: array
+          items: { $ref: "#/components/schemas/SkippedStep" }
+        warnings:
+          type: array
+          items: { type: string }
+        duration_before: { type: integer }
+        duration_after: { type: integer }
+        saved_frames: { type: integer }
+    TranscriptWord:
+      type: object
+      additionalProperties: false
+      required: [index, text, start, end]
+      properties:
+        index: { type: integer, minimum: 0 }
+        text: { type: string }
+        start: { type: number }
+        end: { type: number }
+    TranscriptWords:
+      type: object
+      additionalProperties: false
+      required: [media_id, word_count, words]
+      properties:
+        media_id: { type: string }
+        word_count: { type: integer }
+        words:
+          type: array
+          items: { $ref: "#/components/schemas/TranscriptWord" }
+    WordRange:
+      type: object
+      additionalProperties: false
+      required: [first, last]
+      description: Rango inclusivo de índices de palabra
+      properties:
+        first: { type: integer, minimum: 0 }
+        last: { type: integer, minimum: 0 }
+    TranscriptEditIn:
+      type: object
+      additionalProperties: false
+      required: [clip_id, word_count, ranges]
+      properties:
+        clip_id: { type: string, minLength: 1 }
+        language: { type: [string, "null"], maxLength: 10 }
+        word_count: { type: integer, minimum: 1, description: Palabras de la transcripción que vio el cliente; si no coincide, 409 }
+        ranges:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { $ref: "#/components/schemas/WordRange" }
+    FirstCutIn:
+      type: object
+      additionalProperties: false
+      required: [media_ids, target_duration_s]
+      properties:
+        media_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { type: string, minLength: 1 }
+        target_duration_s: { type: number, minimum: 1, maximum: 3600 }
+        order: { enum: [given, auto], default: given, description: "auto pide al LLM local el orden de los medios (requiere LLM)" }
+        threshold_db: { type: number, minimum: -90, maximum: -10, default: -35 }
+        min_silence_s: { type: number, minimum: 0.1, maximum: 30, default: 0.5 }
     Proposal:
       type: object
       required: [id, kind, title, commands, duration_before, duration_after, saved_frames]

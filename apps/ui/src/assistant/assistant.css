@@ -1,0 +1,21 @@
+.aia-panel { display: flex; flex-direction: column; gap: 0.5rem; }
+.aia-log { overflow-y: auto; max-height: 60vh; display: flex; flex-direction: column; gap: 0.5rem; }
+.aia-msg { padding: 0.4rem 0.6rem; border-radius: 6px; border: 1px solid #8884; }
+.aia-user { align-self: flex-end; background: #1a73e822; }
+.aia-card { border: 1px solid #8886; border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0.4rem 0; }
+.aia-card h4 { margin: 0 0 0.25rem; }
+.aia-steps { padding-left: 1.2rem; }
+.aia-step { margin-bottom: 0.5rem; }
+.aia-dur, .aia-cmds { font-size: 0.9rem; opacity: 0.8; }
+.aia-warning { color: #b3261e; }
+.aia-form { display: flex; flex-direction: column; gap: 0.25rem; }
+.aia-form textarea { width: 100%; resize: vertical; box-sizing: border-box; }
+.aia-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.aia-progress { display: flex; align-items: center; gap: 0.4rem; }
+.aia-spinner { width: 1rem; height: 1rem; border: 2px solid #8886; border-top-color: #1a73e8; border-radius: 50%; animation: aia-spin 0.9s linear infinite; }
+@keyframes aia-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .aia-spinner { animation: none; } }
+.aia-words { line-height: 2; }
+.aia-word { border: 1px solid transparent; background: none; padding: 0 0.15rem; margin: 0; cursor: pointer; font: inherit; }
+.aia-word[aria-pressed="true"] { background: #1a73e844; border-color: #1a73e8; }
+@media (prefers-color-scheme: dark) { .aia-warning { color: #f2b8b5; } }

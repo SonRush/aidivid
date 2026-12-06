@@ -1,0 +1,93 @@
+/** Textos del asistente (ES/EN). Propios del módulo para no tocar el diccionario global. */
+export type AssistantLang = "es" | "en";
+
+const es = {
+  title: "Asistente de edición",
+  intro:
+    "Dime qué quieres hacer, por ejemplo: «quita silencios y muletillas, deja solo la voz y pon subtítulos». Te mostraré los pasos antes de cambiar nada.",
+  placeholder: "Escribe una petición…",
+  send: "Enviar",
+  thinking: "Pensando y calculando los pasos…",
+  you: "Tú",
+  assistant: "Asistente",
+  noModel: "El asistente necesita un modelo de lenguaje local instalado.",
+  stepsTitle: "Pasos propuestos",
+  before: "antes",
+  after: "después",
+  seconds: "s",
+  frames: "fotogramas",
+  applyAll: "Aplicar todo",
+  applyUpTo: "Aplicar hasta aquí",
+  discard: "Descartar",
+  applied: "Aplicado. Un solo Deshacer revierte todo.",
+  discarded: "Descartado. No se cambió nada.",
+  skippedTitle: "Pasos omitidos",
+  warning: "Aviso",
+  offerTitle: "Genera archivos nuevos",
+  offerConfirm: "Generar archivos",
+  offerDone: "Archivos creados:",
+  offerRunning: "Generando archivos…",
+  errorPrefix: "No se pudo",
+  quickTitle: "Primer corte automático",
+  quickHelp:
+    "Quita silencios de los medios del proyecto y los ordena hasta la duración objetivo. No entiende el contenido: conserva el habla.",
+  quickSeconds: "Duración objetivo (s)",
+  quickRun: "Proponer primer corte",
+  quickNoMedia: "Importa al menos un vídeo.",
+  proposal: "Propuesta",
+  saves: "Ahorra",
+  transcriptTitle: "Editar por texto",
+  transcriptHelp:
+    "Pulsa una palabra para empezar la selección y otra para terminarla; luego borra el tramo.",
+  transcriptLoad: "Transcribir clip",
+  transcriptDelete: "Borrar selección",
+  transcriptEmpty: "Sin palabras: transcribe el clip primero.",
+  transcriptSelected: "Seleccionadas",
+} as const;
+
+export type AssistantKey = keyof typeof es;
+
+const en: Record<AssistantKey, string> = {
+  title: "Editing assistant",
+  intro:
+    "Tell me what to do, e.g. “remove silences and filler words, keep only the voice and add subtitles”. I will show the steps before changing anything.",
+  placeholder: "Type a request…",
+  send: "Send",
+  thinking: "Thinking and working out the steps…",
+  you: "You",
+  assistant: "Assistant",
+  noModel: "The assistant needs a local language model installed.",
+  stepsTitle: "Proposed steps",
+  before: "before",
+  after: "after",
+  seconds: "s",
+  frames: "frames",
+  applyAll: "Apply all",
+  applyUpTo: "Apply up to here",
+  discard: "Discard",
+  applied: "Applied. A single Undo reverts everything.",
+  discarded: "Discarded. Nothing was changed.",
+  skippedTitle: "Skipped steps",
+  warning: "Warning",
+  offerTitle: "Creates new files",
+  offerConfirm: "Create files",
+  offerDone: "Files created:",
+  offerRunning: "Creating files…",
+  errorPrefix: "Could not",
+  quickTitle: "Automatic first cut",
+  quickHelp:
+    "Removes silences from the project's media and orders them up to the target length. It does not understand content: it keeps speech.",
+  quickSeconds: "Target length (s)",
+  quickRun: "Propose first cut",
+  quickNoMedia: "Import at least one video.",
+  proposal: "Proposal",
+  saves: "Saves",
+  transcriptTitle: "Edit by text",
+  transcriptHelp: "Click a word to start the selection and another to end it, then delete the span.",
+  transcriptLoad: "Transcribe clip",
+  transcriptDelete: "Delete selection",
+  transcriptEmpty: "No words: transcribe the clip first.",
+  transcriptSelected: "Selected",
+};
+
+export const STRINGS: Record<AssistantLang, Record<AssistantKey, string>> = { es, en };

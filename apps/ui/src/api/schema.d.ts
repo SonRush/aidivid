@@ -486,6 +486,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** El copiloto planea una edición de VARIOS pasos revisables (F-16); no modifica nada */
+        post: operations["planEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/plans/{plan_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consulta un plan pendiente de revisión */
+        get: operations["getPlan"];
+        put?: never;
+        post?: never;
+        /** Descarta un plan (no cambia el proyecto) */
+        delete: operations["discardPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/plans/{plan_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aplica los pasos de edición elegidos como UNA transacción con un solo Deshacer
+         * @description Las ofertas (separar voz, locución, quitar fondo) no se aplican aquí; la UI las lanza aparte tras confirmar.
+         */
+        post: operations["applyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/transcript-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transcribe un medio y devuelve palabras con tiempos (edición estilo Descript) */
+        post: operations["transcribeWords"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/transcript-edit-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propone los cortes que borran un rango de palabras de un clip; no modifica nada */
+        post: operations["proposeTranscriptEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/first-cut-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propone un primer corte automático (quita silencios, ordena, limita la duración); no modifica nada */
+        post: operations["proposeFirstCut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/proposals/{proposal_id}": {
         parameters: {
             query?: never;
@@ -735,6 +841,81 @@ export interface components {
             segments: components["schemas"]["Segment"][];
             srt: string;
             vtt: string;
+        };
+        PlanIn: {
+            request: string;
+        };
+        PlanApplyIn: {
+            /** @description Aplica solo los primeros N pasos (por defecto, todos) */
+            through?: number | null;
+        };
+        PlanOffer: {
+            /** @enum {unknown} */
+            action: "separate_voice" | "synthesize_speech" | "remove_background";
+            media_id?: string | null;
+            text?: string | null;
+        };
+        PlanStep: {
+            tool: string;
+            title: string;
+            summary: string;
+            /** @enum {unknown} */
+            kind: "edit" | "offer";
+            commands: components["schemas"]["Command"][];
+            duration_before: number;
+            duration_after: number;
+            offer?: components["schemas"]["PlanOffer"] | null;
+        };
+        SkippedStep: {
+            tool: string;
+            reason: string;
+        };
+        Plan: {
+            id: string;
+            request: string;
+            steps: components["schemas"]["PlanStep"][];
+            skipped: components["schemas"]["SkippedStep"][];
+            warnings: string[];
+            duration_before: number;
+            duration_after: number;
+            saved_frames: number;
+        };
+        TranscriptWord: {
+            index: number;
+            text: string;
+            start: number;
+            end: number;
+        };
+        TranscriptWords: {
+            media_id: string;
+            word_count: number;
+            words: components["schemas"]["TranscriptWord"][];
+        };
+        /** @description Rango inclusivo de índices de palabra */
+        WordRange: {
+            first: number;
+            last: number;
+        };
+        TranscriptEditIn: {
+            clip_id: string;
+            language?: string | null;
+            /** @description Palabras de la transcripción que vio el cliente; si no coincide */
+            word_count: number;
+            ranges: components["schemas"]["WordRange"][];
+        };
+        FirstCutIn: {
+            media_ids: string[];
+            target_duration_s: number;
+            /**
+             * @description auto pide al LLM local el orden de los medios (requiere LLM)
+             * @default given
+             * @enum {unknown}
+             */
+            order: "given" | "auto";
+            /** @default -35 */
+            threshold_db: number;
+            /** @default 0.5 */
+            min_silence_s: number;
         };
         Proposal: {
             id: string;
@@ -1714,6 +1895,191 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CopilotIn"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    planEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    discardPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Descartado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    applyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Timeline resultante */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    transcribeWords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscribeIn"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptWords"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    proposeTranscriptEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptEditIn"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    proposeFirstCut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FirstCutIn"];
             };
         };
         responses: {

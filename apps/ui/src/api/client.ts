@@ -6,6 +6,9 @@ export type Timeline = components["schemas"]["Timeline"];
 export type ExportJob = components["schemas"]["Export"];
 export type ExportProfile = components["schemas"]["ExportProfile"];
 export type Proposal = components["schemas"]["Proposal"];
+export type Plan = components["schemas"]["Plan"];
+export type PlanStep = components["schemas"]["PlanStep"];
+export type TranscriptWords = components["schemas"]["TranscriptWords"];
 export type QCReport = components["schemas"]["QCReport"];
 export type AIStatus = components["schemas"]["AIStatus"];
 export type InterchangeFile = components["schemas"]["InterchangeFile"];
@@ -83,6 +86,27 @@ export const api = {
   proposeSilence: (clipId: string) =>
     call<Proposal>("POST", "/v1/ai/silence-proposals", { clip_id: clipId }),
   applyProposal: (id: string) => call<Timeline>("POST", `/v1/ai/proposals/${id}/apply`),
+  planEdit: (request: string) => call<Plan>("POST", "/v1/ai/plans", { request }),
+  applyPlan: (id: string, through?: number) =>
+    call<Timeline>("POST", `/v1/ai/plans/${id}/apply`, through === undefined ? {} : { through }),
+  discardPlan: (id: string) => call<undefined>("DELETE", `/v1/ai/plans/${id}`),
+  transcribeWords: (mediaId: string) =>
+    call<TranscriptWords>("POST", "/v1/ai/transcript-words", { media_id: mediaId }),
+  proposeTranscriptEdit: (
+    clipId: string,
+    wordCount: number,
+    ranges: { first: number; last: number }[],
+  ) =>
+    call<Proposal>("POST", "/v1/ai/transcript-edit-proposals", {
+      clip_id: clipId,
+      word_count: wordCount,
+      ranges,
+    }),
+  proposeFirstCut: (mediaIds: string[], targetSeconds: number) =>
+    call<Proposal>("POST", "/v1/ai/first-cut-proposals", {
+      media_ids: mediaIds,
+      target_duration_s: targetSeconds,
+    }),
   aiStatus: () => call<AIStatus>("GET", "/v1/ai/status"),
   searchVisual: (mediaId: string, query: string) =>
     call<{ hits: { seconds: number; score: number }[] }>("POST", "/v1/ai/visual-search", {

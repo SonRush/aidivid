@@ -74,6 +74,9 @@ def _frames(seconds: float, fps: tuple[int, int]) -> int:
     return round(Fraction(seconds).limit_denominator(100_000) * fps[0] / fps[1])
 
 
+to_frames = _frames  # público: lo usan el planificador y la edición por transcripción
+
+
 def cut_commands(
     timeline: Timeline,
     clip_id: str,
