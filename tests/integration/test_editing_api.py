@@ -242,7 +242,7 @@ def test_export_rejects_bad_requests(ready: tuple[TestClient, Path, str], tmp_pa
     )
     cases = [
         {"profile": "inventado", "output": str(tmp_path / "a.mp4")},
-        {"profile": "mp4-h264", "output": "relativo.mp4"},
+        {"profile": "mp4-h264", "output": "../relativo.mp4"},
         {"profile": "mp4-h264", "output": str(tmp_path / "a.mov")},
         {"profile": "mp4-h264", "output": str(tmp_path / "no-existe" / "a.mp4")},
     ]

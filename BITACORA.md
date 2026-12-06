@@ -125,3 +125,4 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - `ai/toolbox.py` carga CLIP, Demucs, U²-Net, Piper y Whisper desde `--models-dir`; rutas en `server/tools_routes.py`; contrato actualizado. Verificado: 330 pruebas, ruff, mypy, import-linter; carga real de los 5 modelos OK.
 - UI: `AIPanel.tsx` con los cuatro controles (primer diseño, a iterar). e2e + axe pasan.
 - Pendiente: evaluar calidad con medios reales.
+- Feedback de la UI (primera revisión): subida de archivos desde el equipo (`/v1/media/upload`), fps al crear proyecto, exportar solo con nombre (carpeta `exports/`), ayudas en cada sección, razones visibles de botones desactivados, pista automática al añadir medio, corte en segundos, estado real de Piper.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -33,6 +34,8 @@ from aidivid.storage import (
     write_timeline_text,
 )
 
+UPLOAD_NAME_RE = re.compile(r"^[\w .()\-]{1,120}$")
+
 
 @dataclass(frozen=True)
 class Opened:
@@ -55,10 +58,10 @@ class ProjectService:
         return self._folder, self._project
 
     # ------------------------------------------------------------------ proyecto
-    def create(self, folder: str, name: str) -> Opened:
+    def create(self, folder: str, name: str, frame_rate: tuple[int, int] = (30, 1)) -> Opened:
         with self._lock:
             try:
-                project = create_project(Path(folder), name)
+                project = create_project(Path(folder), name, frame_rate)
                 resolved = Path(folder).resolve()
                 stack = CommandStack(Timeline(fps=project.settings.frame_rate))
                 write_timeline_text(resolved, timeline_to_otio(stack.timeline, project.name))
@@ -202,6 +205,21 @@ class ProjectService:
             save_project(folder, self._project)
             log_event("media.imported", media_id=ref.id, kind=ref.kind)
             return ref
+
+    def new_media_path(self, name: str) -> Path:
+        """Ruta libre dentro de `<proyecto>/media/` para un archivo subido (nombre saneado)."""
+        base = Path(name.replace("\\", "/")).name
+        stem, suffix = Path(base).stem, Path(base).suffix.lower()
+        if not UPLOAD_NAME_RE.match(stem) or not 2 <= len(suffix) <= 6:
+            raise ApiError(422, "Nombre no válido", "Usa letras, números, espacios, - o _")
+        with self._lock:
+            folder = self._require()[0] / "media"
+            folder.mkdir(exist_ok=True)
+            candidate, n = folder / f"{stem}{suffix}", 1
+            while candidate.exists():
+                n += 1
+                candidate = folder / f"{stem}-{n}{suffix}"
+            return candidate
 
     def import_lut(self, path: str) -> str:
         """Copia una LUT `.cube` validada a la carpeta `luts/` del proyecto; devuelve su nombre."""

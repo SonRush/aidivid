@@ -14,6 +14,8 @@ export function App() {
   const [folder, setFolder] = useState("");
   const [name, setName] = useState(t("defaultName"));
   const [path, setPath] = useState("");
+  const [fps, setFps] = useState("30");
+  const [uploading, setUploading] = useState("");
 
   useEffect(() => {
     if (api.hasToken) void api.startSession().catch((e: Error) => setMessage(e.message));
@@ -54,6 +56,7 @@ export function App() {
           ))}
         </select>
       </label>
+      <p>{t("howTo")}</p>
       <p aria-live="polite" role="status">
         {message}
       </p>
@@ -62,16 +65,29 @@ export function App() {
         <h2 id="proyecto">{t("project")} {project ? `— ${project.name}` : ""}</h2>
         <label>
           {t("projectFolder")}
-          <input value={folder} onChange={(e) => setFolder(e.target.value)} />
+          <input value={folder} onChange={(e) => setFolder(e.target.value)} aria-describedby="ayuda-carpeta" />
         </label>
+        <small id="ayuda-carpeta">{t("projectFolderHelp")}</small>
         <label>
           {t("name")}
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <label>
+          {t("fpsLabel")}
+          <select value={fps} onChange={(e) => setFps(e.target.value)} aria-describedby="ayuda-fps">
+            {["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"].map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </label>
+        <small id="ayuda-fps">{t("fpsHelp")}</small>
+        <div>
         <button
           onClick={() =>
             void run(async () => {
-              setProject(await api.createProject(folder, name));
+              setProject(await api.createProject(folder, name, fps));
               await refresh();
             })
           }
@@ -88,6 +104,7 @@ export function App() {
         >
           {t("open")}
         </button>
+        </div>
         <button disabled={!project} onClick={() => void run(() => api.saveProject())}>
           {t("save")}
         </button>
@@ -96,21 +113,61 @@ export function App() {
       {project && (
         <section aria-labelledby="medios">
           <h2 id="medios">{t("media")}</h2>
+          <p>{t("mediaHelp")}</p>
           <label>
-            {t("mediaPath")}
-            <input value={path} onChange={(e) => setPath(e.target.value)} />
+            {t("pickFiles")}
+            <input
+              type="file"
+              multiple
+              accept="video/*,audio/*,image/*"
+              disabled={uploading !== ""}
+              onChange={(e) => {
+                const chosen = Array.from(e.target.files ?? []);
+                e.target.value = "";
+                void run(async () => {
+                  for (const file of chosen) {
+                    setUploading(file.name);
+                    try {
+                      setSelected(await api.uploadMedia(file));
+                      await refresh();
+                    } finally {
+                      setUploading("");
+                    }
+                  }
+                });
+              }}
+            />
           </label>
-          <button
-            onClick={() =>
-              void run(async () => {
-                const imported = await api.importMedia(path);
-                setSelected(imported);
-                await refresh();
-              })
-            }
-          >
-            {t("import")}
-          </button>
+          {uploading && (
+            <p role="status">
+              {t("uploading")}: {uploading}…
+            </p>
+          )}
+          <details>
+            <summary>{t("mediaAdvanced")}</summary>
+            <label>
+              {t("mediaPath")}
+              <input value={path} onChange={(e) => setPath(e.target.value)} />
+            </label>
+            <button
+              disabled={path.trim() === ""}
+              onClick={() =>
+                void run(async () => {
+                  const imported = await api.importMedia(path.trim());
+                  setSelected(imported);
+                  await refresh();
+                })
+              }
+            >
+              {t("import")}
+            </button>
+          </details>
+          {media.length === 0 ? <p>{t("noMedia")}</p> : <p>{t("selectMediaHint")}</p>}
+          {selected && (
+            <p>
+              {t("selectedMedia")}: {selected.kind} · {selected.duration_s?.toFixed(1) ?? "?"} s
+            </p>
+          )}
           <ul>
             {media.map((m) => (
               <li key={m.id}>

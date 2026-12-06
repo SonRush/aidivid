@@ -49,12 +49,24 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   hasToken: token !== "",
   startSession: () => call<undefined>("POST", "/v1/session"),
-  createProject: (folder: string, name: string) =>
-    call<Project>("POST", "/v1/projects", { folder, name }),
+  createProject: (folder: string, name: string, fps: string) =>
+    call<Project>("POST", "/v1/projects", { folder, name, fps }),
   openProject: (folder: string) => call<Project>("POST", "/v1/projects/open", { folder }),
   saveProject: () => call<undefined>("POST", "/v1/projects/current/save"),
   listMedia: () => call<Media[]>("GET", "/v1/media"),
   importMedia: (path: string) => call<Media>("POST", "/v1/media", { path }),
+  uploadMedia: async (file: File): Promise<Media> => {
+    const response = await fetch(`/v1/media/upload?name=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    if (!response.ok) {
+      const problem = (await response.json().catch(() => ({}))) as { title?: string; detail?: string };
+      throw new ApiProblem(response.status, problem.title ?? response.statusText, problem.detail);
+    }
+    return (await response.json()) as Media;
+  },
   getTimeline: () => call<Timeline>("GET", "/v1/timeline"),
   command: (op: string, args: Record<string, unknown>) =>
     call<Timeline>("POST", "/v1/commands", { op, args }),

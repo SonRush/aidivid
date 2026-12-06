@@ -177,3 +177,46 @@ def test_fuzz_truncated_and_mutated_media_never_crashes(
         response = client.post("/v1/media", json={"path": str(victim)})
         assert response.status_code in (201, 422), (n, response.text)
     assert client.get("/health").status_code == 200
+
+
+@requires_ffmpeg
+def test_upload_copies_into_project_media(
+    client: TestClient, project: Path, sample_video: Path
+) -> None:
+    data = sample_video.read_bytes()
+    response = client.post(
+        "/v1/media/upload",
+        params={"name": "mi video.mp4"},
+        content=data,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert response.status_code == 201
+    assert (project / "media" / "mi video.mp4").read_bytes() == data
+    again = client.post("/v1/media/upload", params={"name": "mi video.mp4"}, content=data)
+    assert again.status_code == 201
+    assert (project / "media" / "mi video-2.mp4").is_file()
+
+
+def test_upload_rejects_bad_names_and_non_media(client: TestClient, project: Path) -> None:
+    for name in ("..", "a/b", "x.", "con*.mp4"):
+        response = client.post("/v1/media/upload", params={"name": name}, content=b"x")
+        assert response.status_code == 422, name
+    bad = client.post("/v1/media/upload", params={"name": "falso.mp4"}, content=b"no es video")
+    assert bad.status_code == 422
+    assert not (project / "media" / "falso.mp4").exists()
+
+
+def test_create_project_with_fps(client: TestClient, tmp_path: Path) -> None:
+    folder = tmp_path / "fps"
+    created = client.post("/v1/projects", json={"folder": str(folder), "name": "F", "fps": "29.97"})
+    assert created.status_code == 201
+    fps = client.get("/v1/timeline").json()["fps"]
+    assert (fps["num"], fps["den"]) == (30000, 1001)
+    bad = client.post("/v1/projects", json={"folder": str(tmp_path / "x"), "name": "F", "fps": "7"})
+    assert bad.status_code == 422
+
+
+def test_export_by_simple_name_goes_to_exports_folder(client: TestClient, project: Path) -> None:
+    for bad in ("../fuera", "a/b", "con*"):
+        response = client.post("/v1/exports", json={"profile": "mp4-h264", "output": bad})
+        assert response.status_code == 422, bad

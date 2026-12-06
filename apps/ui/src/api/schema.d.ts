@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/media/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sube un archivo del equipo al proyecto (carpeta media/) y lo importa */
+        post: operations["uploadMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/luts": {
         parameters: {
             query?: never;
@@ -743,6 +760,12 @@ export interface components {
         CreateProject: {
             folder: string;
             name: string;
+            /**
+             * @description Fotogramas por segundo del proyecto (no se cambia después)
+             * @default 30
+             * @enum {unknown}
+             */
+            fps: "23.976" | "24" | "25" | "29.97" | "30" | "50" | "59.94" | "60";
         };
         OpenProject: {
             folder: string;
@@ -849,7 +872,7 @@ export interface components {
         };
         CreateExport: {
             profile: string;
-            /** @description Ruta absoluta del archivo de salida */
+            /** @description Nombre simple (se guarda en exports/ del proyecto) o ruta absoluta */
             output: string;
             /** @default false */
             overwrite: boolean;
@@ -866,6 +889,8 @@ export interface components {
             error?: string | null;
             encoder?: string | null;
             duration_s?: number | null;
+            /** @description Ruta del archivo exportado */
+            output?: string | null;
         };
     };
     responses: {
@@ -1079,6 +1104,42 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    uploadMedia: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Medio importado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            /** @description Archivo demasiado grande */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             422: components["responses"]["Invalid"];
         };
     };

@@ -79,9 +79,15 @@ class Project:
     schema_version: int = CURRENT_SCHEMA_VERSION
 
     @classmethod
-    def new(cls, name: str) -> Project:
+    def new(cls, name: str, frame_rate: tuple[int, int] = (30, 1)) -> Project:
         now = utc_now()
-        return cls(id=str(uuid.uuid4()), name=name, created_at=now, updated_at=now)
+        return cls(
+            id=str(uuid.uuid4()),
+            name=name,
+            created_at=now,
+            updated_at=now,
+            settings=Settings(frame_rate=frame_rate),
+        )
 
     def with_media(self, ref: MediaRef) -> Project:
         return replace(self, media=(*self.media, ref), updated_at=utc_now())

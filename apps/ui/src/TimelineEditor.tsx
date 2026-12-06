@@ -16,7 +16,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
   const { t } = useI18n();
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [selectedClip, setSelectedClip] = useState<string | null>(null);
-  const [splitAt, setSplitAt] = useState(0);
+  const [splitSec, setSplitSec] = useState(0);
   const [profiles, setProfiles] = useState<ExportProfile[]>([]);
   const [profile, setProfile] = useState("mp4-h264");
   const [output, setOutput] = useState("");
@@ -71,15 +71,18 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
   const firstVideo = timeline.tracks.find((t) => t.kind === "video");
   const firstAudio = timeline.tracks.find((t) => t.kind === "audio");
 
-  const addMedia = (m: Media) => {
-    const track = m.kind === "audio" ? firstAudio : firstVideo;
+  const addMedia = async (m: Media) => {
+    let track = m.kind === "audio" ? firstAudio : firstVideo;
     if (!track) {
-      onError(t("addTrackFirst"));
-      return;
+      // Crea la pista que falte para que el botón funcione a la primera.
+      const kind = m.kind === "audio" ? "audio" : "video";
+      const id = newId(kind === "audio" ? "A" : "V");
+      await run("add_track", { id, kind });
+      track = { id, kind, clips: [] } as unknown as NonNullable<typeof firstVideo>;
     }
     const end = Math.max(0, ...track.clips.map((c) => c.start + c.duration));
     const frames = Math.max(1, Math.round((m.duration_s ?? 5) * fps));
-    void run("insert_clip", {
+    await run("insert_clip", {
       id: newId("clip"),
       track_id: track.id,
       media_id: m.id,
@@ -91,7 +94,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
 
   const startExport = async () => {
     try {
-      const created = await api.createExport(profile, output, false);
+      const created = await api.createExport(profile, output.trim(), false);
       setJob(created);
       window.clearInterval(timer.current);
       timer.current = window.setInterval(() => {
@@ -110,19 +113,28 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
   return (
     <section aria-labelledby="edicion">
       <h2 id="edicion">{t("timeline")}</h2>
+      <p>{t("timelineHelp")}</p>
+      {!selectedMedia && <p>{t("selectMediaFirst")}</p>}
       <div role="toolbar" aria-label={t("editing")}>
         <button onClick={() => void run("add_track", { id: newId("V"), kind: "video" })}>{t("addVideoTrack")}</button>
         <button onClick={() => void run("add_track", { id: newId("A"), kind: "audio" })}>{t("addAudioTrack")}</button>
-        <button disabled={!selectedMedia} onClick={() => selectedMedia && addMedia(selectedMedia)}>
+        <button disabled={!selectedMedia} onClick={() => selectedMedia && void addMedia(selectedMedia)}
+          title={selectedMedia ? undefined : t("selectMediaFirst")}>
           {t("addSelectedMedia")}
         </button>
         <label>
           {t("splitFrame")}
-          <input type="number" min={0} value={splitAt} onChange={(e) => setSplitAt(Number(e.target.value))} />
+          <input
+            type="number"
+            min={0}
+            step={0.1}
+            value={splitSec}
+            onChange={(e) => setSplitSec(Number(e.target.value))}
+          />
         </label>
         <button
           disabled={!selectedClip}
-          onClick={() => void run("split_clip", { clip_id: selectedClip, at: splitAt, new_id: newId("clip") })}
+          onClick={() => void run("split_clip", { clip_id: selectedClip, at: Math.round(splitSec * fps), new_id: newId("clip") })}
         >
           {t("split")}
         </button>
@@ -139,6 +151,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
           {t("redo")}
         </button>
       </div>
+      {timeline.tracks.every((tr) => tr.clips.length === 0) && <p>{t("timelineEmpty")}</p>}
       <p>
         {t("duration")}: {timeline.duration} {t("frames")} ({(timeline.duration / fps).toFixed(2)} s) · {fps.toFixed(3)} fps
       </p>
@@ -165,6 +178,7 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
       </div>
 
       <h3>{t("export")}</h3>
+      <p>{t("exportHelp")}</p>
       <label>
         {t("profile")}
         <select value={profile} onChange={(e) => setProfile(e.target.value)}>
@@ -180,13 +194,18 @@ export function TimelineEditor({ media, selectedMedia, onError }: Props) {
         {t("outputFile")}
         <input value={output} onChange={(e) => setOutput(e.target.value)} />
       </label>
-      <button onClick={() => void startExport()} disabled={!output}>
+      <button
+        onClick={() => void startExport()}
+        disabled={!output.trim() || timeline.duration === 0}
+        title={timeline.duration === 0 ? t("exportNeedClips") : undefined}
+      >
         {t("export")}
       </button>
       {job && (
         <div role="status" aria-live="polite">
           <progress max={1} value={job.progress} aria-label={t("progress")} /> {job.status}
           {job.error ? `: ${job.error}` : ""}
+          {job.status === "done" && job.output ? ` — ${t("exportSaved")}: ${job.output}` : ""}
           {job.status === "running" && <button onClick={() => void api.cancelExport(job.id)}>{t("cancel")}</button>}
         </div>
       )}

@@ -64,11 +64,10 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
   expect(page.url()).not.toContain("token"); // el token se borra de la URL
 
   await page.getByLabel("Carpeta del proyecto").fill(folder);
-  await page.getByRole("button", { name: "Crear" }).click();
+  await page.getByRole("button", { name: "Crear proyecto nuevo" }).click();
   await expect(page.getByRole("heading", { name: /Proyecto — Mi proyecto/ })).toBeVisible();
 
-  await page.getByLabel("Ruta absoluta del archivo").fill(video);
-  await page.getByRole("button", { name: "Importar" }).click();
+  await page.getByLabel("Elegir archivos de mi equipo").setInputFiles(video);
   await expect(page.getByRole("img", { name: /Miniatura/ })).toBeVisible();
   await expect.poll(() =>
     page.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth),
@@ -82,13 +81,12 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
   await page.getByRole("button", { name: "Guardar" }).click();
 
   // Edición: pista, clip, dividir, deshacer/rehacer y exportar.
-  await page.getByRole("button", { name: "+ Pista de vídeo" }).click();
+  await page.getByRole("button", { name: "Añadir medio a la línea de tiempo" }).click(); // crea la pista sola
   await expect(page.getByRole("group", { name: /^Pista video/ })).toBeVisible();
-  await page.getByRole("button", { name: "Añadir medio seleccionado" }).click();
   const clips = page.getByRole("button", { name: /^Clip clip-/ });
   await expect(clips).toHaveCount(1);
   await clips.first().click();
-  await page.getByLabel("Fotograma de corte").fill("20");
+  await page.getByLabel("Cortar en el segundo").fill("0.8");
   await page.getByRole("button", { name: "Dividir" }).click();
   await expect(clips).toHaveCount(2);
   await page.getByRole("button", { name: "Deshacer" }).click();
@@ -108,8 +106,8 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
   await page.getByLabel("Language").selectOption("es");
   await expect(page.getByRole("heading", { name: "Línea de tiempo" })).toBeVisible();
 
-  const exported = join(work, "salida.mp4");
-  await page.getByLabel("Archivo de salida (ruta absoluta)").fill(exported);
+  const exported = join(folder, "exports", "salida.mp4");
+  await page.getByLabel("Nombre del archivo (sin extensión)").fill("salida");
   await page.getByRole("button", { name: "Exportar" }).click();
   await expect(page.getByRole("status").filter({ hasText: "done" })).toBeVisible({ timeout: 30_000 });
   const ffprobe = process.env.AIDIVID_FFPROBE || "ffprobe";
@@ -125,6 +123,6 @@ test("importar -> ver -> guardar -> reabrir", async ({ page }) => {
   // Reabrir en una página nueva: el estado vuelve del disco.
   await page.goto(url);
   await page.getByLabel("Carpeta del proyecto").fill(folder);
-  await page.getByRole("button", { name: "Abrir" }).click();
+  await page.getByRole("button", { name: "Abrir proyecto existente" }).click();
   await expect(page.getByRole("img", { name: /Miniatura/ })).toBeVisible();
 });

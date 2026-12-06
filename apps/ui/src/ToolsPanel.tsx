@@ -35,6 +35,14 @@ export function ToolsPanel({ selectedClip, onTimeline, onError }: Props) {
   return (
     <section aria-labelledby="herramientas">
       <h3 id="herramientas">{t("tools")}</h3>
+      <p>{t("toolsHelp")}</p>
+      <ul>
+        <li>{t("qcHelp")}</li>
+        <li>{t("edlHelp")}</li>
+        <li>{t("fcpxmlHelp")}</li>
+        <li>{t("otioHelp")}</li>
+        <li>{t("silenceHelp")}</li>
+      </ul>
       <button onClick={() => void guard(async () => setReport(await api.qc()))}>{t("qc")}</button>
       {(["edl", "fcpxml", "otio"] as const).map((format) => (
         <button

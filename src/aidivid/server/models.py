@@ -16,9 +16,22 @@ class Health(_Strict):
     version: str
 
 
+FPS_CHOICES: dict[str, tuple[int, int]] = {
+    "23.976": (24000, 1001),
+    "24": (24, 1),
+    "25": (25, 1),
+    "29.97": (30000, 1001),
+    "30": (30, 1),
+    "50": (50, 1),
+    "59.94": (60000, 1001),
+    "60": (60, 1),
+}
+
+
 class CreateProject(_Strict):
     folder: str = Field(min_length=1)
     name: str = Field(min_length=1, max_length=200)
+    fps: Literal["23.976", "24", "25", "29.97", "30", "50", "59.94", "60"] = "30"
 
 
 class OpenProject(_Strict):
@@ -136,6 +149,7 @@ class ExportOut(_Strict):
     error: str | None = None
     encoder: str | None = None
     duration_s: float | None = None
+    output: str | None = None
 
 
 class SilenceProposalIn(_Strict):

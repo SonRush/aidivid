@@ -14,13 +14,13 @@ PROJECT_FILE = "project.json"
 MAX_PROJECT_BYTES = 16 * 1024 * 1024
 
 
-def create_project(folder: Path, name: str) -> Project:
+def create_project(folder: Path, name: str, frame_rate: tuple[int, int] = (30, 1)) -> Project:
     """Crea un proyecto nuevo en `folder` (que no debe contener ya un proyecto)."""
     folder = folder.resolve()
     if (folder / PROJECT_FILE).exists():
         raise ProjectError("la carpeta ya contiene un proyecto")
     folder.mkdir(parents=True, exist_ok=True)
-    project = Project.new(name)
+    project = Project.new(name, frame_rate)
     save_project(folder, project)
     return project
 

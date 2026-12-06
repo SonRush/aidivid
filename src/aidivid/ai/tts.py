@@ -9,6 +9,7 @@ exigiría un aviso de consentimiento.
 
 from __future__ import annotations
 
+import importlib.util
 import subprocess  # nosec B404 - proceso externo conocido, lista fija, sin shell
 import sys
 from collections.abc import Sequence
@@ -24,6 +25,8 @@ class PiperSynthesizer:
     def __init__(self, voice_model: Path, command: Sequence[str] | None = None) -> None:
         if not voice_model.is_file() or not voice_model.with_suffix(".onnx.json").is_file():
             raise AIUnavailableError("la voz de Piper no está instalada (.onnx y .onnx.json)")
+        if command is None and importlib.util.find_spec("piper") is None:
+            raise AIUnavailableError("Piper no está instalado (se instala aparte: es GPL)")
         self._voice = voice_model
         self._command = list(command) if command else [sys.executable, "-m", "piper"]
 

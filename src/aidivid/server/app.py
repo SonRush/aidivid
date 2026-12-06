@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import mimetypes
+import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -21,6 +23,7 @@ from aidivid.server.ai_routes import install_ai_routes
 from aidivid.server.capture_routes import RecorderFactory, default_factory, install_capture_routes
 from aidivid.server.exports import ExportJob, ExportManager
 from aidivid.server.models import (
+    FPS_CHOICES,
     CommandIn,
     CreateExport,
     CreateProject,
@@ -78,11 +81,23 @@ def _export_out(job: ExportJob) -> ExportOut:
         error=job.error,
         encoder=job.encoder,
         duration_s=job.duration_s,
+        output=str(job.output) if job.output else None,
     )
 
 
-def _check_output(body: CreateExport, extension: str) -> Path:
+MAX_UPLOAD_BYTES = 8 * 1024**3
+SIMPLE_NAME = re.compile(r"^[\w .()\-]{1,120}$")
+
+
+def _check_output(body: CreateExport, extension: str, exports_dir: Path | None = None) -> Path:
     out = Path(body.output)
+    if exports_dir is not None and not out.is_absolute() and "\0" not in body.output:
+        # Solo un nombre: se guarda en <proyecto>/exports/ (la extensión se añade sola).
+        name = body.output if out.suffix.lower() == extension else body.output + extension
+        if not SIMPLE_NAME.match(name[: -len(extension)]) or out.name != body.output:
+            raise ApiError(422, "Nombre no válido", "Usa letras, números, espacios, - o _")
+        exports_dir.mkdir(exist_ok=True)
+        out = exports_dir / name
     if not out.is_absolute() or "\x00" in body.output:
         raise ApiError(422, "Salida no válida", "La ruta de salida debe ser absoluta")
     if out.suffix.lower() != extension:
@@ -142,7 +157,7 @@ def create_app(
 
     @app.post("/v1/projects", operation_id="createProject", status_code=201)
     def create_project(body: CreateProject, _: Authed) -> ProjectOut:
-        return _project_out(service.create(body.folder, body.name))
+        return _project_out(service.create(body.folder, body.name, FPS_CHOICES[body.fps]))
 
     @app.post("/v1/projects/open", operation_id="openProject")
     def open_project(body: OpenProject, _: Authed) -> ProjectOut:
@@ -159,6 +174,23 @@ def create_app(
     @app.post("/v1/media", operation_id="importMedia", status_code=201)
     def import_media(body: ImportMedia, _: Authed) -> MediaOut:
         return _media_out(service.import_media(body.path))
+
+    @app.post("/v1/media/upload", operation_id="uploadMedia", status_code=201)
+    async def upload_media(request: Request, name: str, _: Authed) -> MediaOut:
+        target = service.new_media_path(name)
+        written = 0
+        try:
+            with target.open("wb") as handle:
+                async for chunk in request.stream():
+                    written += len(chunk)
+                    if written > MAX_UPLOAD_BYTES:
+                        raise ApiError(413, "Archivo demasiado grande", "Máximo 8 GiB")
+                    handle.write(chunk)
+            ref = await run_in_threadpool(service.import_media, str(target))
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+        return _media_out(ref)
 
     @app.post("/v1/luts", operation_id="importLut", status_code=201)
     def import_lut(body: ImportMedia, _: Authed) -> LutOut:
@@ -227,7 +259,7 @@ def create_app(
         profile = PROFILES.get(body.profile)
         if profile is None:
             raise ApiError(422, "Perfil desconocido", body.profile)
-        output = _check_output(body, profile.extension)
+        output = _check_output(body, profile.extension, service.folder() / "exports")
         return _export_out(
             exports.submit(service.render_plan(), profile, output, body.loudness_lufs)
         )
