@@ -990,6 +990,11 @@ export interface components {
             duration: number;
             /** @default 0 */
             gain_db: number;
+            /**
+             * @description Velocidad (1 = normal). La duración en la línea ya la refleja.
+             * @default 1
+             */
+            speed: number;
             effects?: components["schemas"]["Effect"][];
         };
         Effect: {

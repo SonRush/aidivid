@@ -68,6 +68,7 @@ def timeline_to_otio(timeline: Timeline, name: str = "AIDivid") -> str:
                 "id": clip.id,
                 "media_id": clip.media_id,
                 "gain_db": clip.gain_db,
+                "speed": clip.speed,
                 "effects": [effect_to_dict(e) for e in clip.effects],
             }
             otio_track.append(item)
@@ -117,6 +118,7 @@ def otio_to_timeline(text: str) -> Timeline:
                         duration=duration,
                         effects=effects,
                         gain_db=float(info.get("gain_db", 0.0)),
+                        speed=float(info.get("speed", 1.0)),
                     )
                 )
             cursor += duration

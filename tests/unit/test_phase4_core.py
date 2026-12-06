@@ -253,3 +253,46 @@ def test_cube_validation() -> None:
     ):
         with pytest.raises(LutError):
             validate_cube(bad)
+
+
+def test_clip_speed_rescales_duration_and_keeps_the_source_span() -> None:
+    s = _stack()
+    s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": 2.0}))
+    clip = s.timeline.find_clip("c1")[1]
+    assert (clip.speed, clip.duration, clip.source_span) == (2.0, 50, 100)
+    s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": 0.5}))
+    clip = s.timeline.find_clip("c1")[1]
+    assert (clip.duration, clip.source_span) == (200, 100)  # el mismo tramo del medio
+    s.undo()
+    assert s.timeline.find_clip("c1")[1].speed == 2.0
+
+
+def test_clip_speed_is_validated_and_blocked_by_neighbours() -> None:
+    s = _stack()
+    for bad in (0.1, 5, "2", True, None):
+        with pytest.raises(EditError):
+            s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": bad}))
+    s.execute(Command("insert_clip", {"id": "c2", "track_id": "V1", "media_id": "m", "start": 100,
+                                      "source_in": 0, "duration": 10}))  # fmt: skip
+    with pytest.raises(EditError):  # a 0.5x ocuparía 200 fotogramas y pisaría a c2
+        s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": 0.5}))
+
+
+def test_split_and_trim_of_a_fast_clip_keep_the_media_in_sync() -> None:
+    s = _stack()
+    s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": 2.0}))  # 50 fotogramas
+    s.execute(Command("split_clip", {"clip_id": "c1", "at": 20, "new_id": "c1b"}))
+    right = s.timeline.find_clip("c1b")[1]
+    assert (right.source_in, right.duration, right.speed) == (
+        40,
+        30,
+        2.0,
+    )  # 20 en pantalla = 40 del medio
+    s.execute(Command("trim_clip", {"clip_id": "c1b", "edge": "start", "delta": 5}))
+    assert s.timeline.find_clip("c1b")[1].source_in == 50
+
+
+def test_speed_survives_the_otio_round_trip() -> None:
+    s = _stack()
+    s.execute(Command("set_clip_speed", {"clip_id": "c1", "speed": 1.5}))
+    assert otio_to_timeline(timeline_to_otio(s.timeline, "demo")) == s.timeline

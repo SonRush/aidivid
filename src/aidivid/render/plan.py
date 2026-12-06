@@ -129,6 +129,32 @@ def _video_effects(clip: Clip, fps: tuple[int, int], assets_dir: Path | None) ->
     return filters
 
 
+def _retime(clip: Clip) -> str:
+    """Expresión `setpts`: igual que antes a 1x; con otra velocidad divide el tiempo."""
+    return "PTS-STARTPTS" if clip.speed == 1.0 else f"(PTS-STARTPTS)/{clip.speed:.6f}"
+
+
+def _span(clip: Clip, ext: int) -> int:
+    """Fotogramas del medio que se leen: el clip más su cola de fundido, a su velocidad."""
+    return round((clip.duration + ext) * clip.speed)
+
+
+def _atempo(speed: float) -> str:
+    """`atempo` solo admite de 0.5 a 2 por etapa: se encadenan para cubrir de 0.25 a 4."""
+    if speed == 1.0:
+        return ""
+    stages: list[float] = []
+    left = speed
+    while left > 2.0:
+        stages.append(2.0)
+        left /= 2.0
+    while left < 0.5:
+        stages.append(0.5)
+        left /= 0.5
+    stages.append(left)
+    return "".join(f"atempo={x:.6f}," for x in stages)
+
+
 def _video_chain(
     index: int,
     clip: Clip,
@@ -143,12 +169,12 @@ def _video_chain(
     trim = (
         ""
         if image
-        else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + clip.duration + ext},"
+        else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + _span(clip, ext)},"
     )
     effects = "".join(f"{f}," for f in _video_effects(clip, fps, assets_dir))
     reframe = "".join(f"{f}," for f in _reframe_filters(clip, fps))
     return (
-        f"[{index}:v:0]fps={num}/{den},{trim}setpts=PTS-STARTPTS,{reframe}"
+        f"[{index}:v:0]fps={num}/{den},{trim}setpts={_retime(clip)},{reframe}"
         f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
         f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,{effects}"
         f"setpts=PTS+{_sec(clip.start, fps)}/TB[v{index}]"
@@ -157,7 +183,7 @@ def _video_chain(
 
 def _audio_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int], ext: int = 0) -> str:
     start = _sec(clip.source_in, fps)
-    dur = _sec(clip.duration + ext, fps)
+    dur = _sec(_span(clip, ext), fps)
     delay = round(Fraction(clip.start * fps[1], fps[0]) * s.audio_sample_rate)
     extra = ""
     if clip.gain_db:
@@ -175,7 +201,7 @@ def _audio_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int], ext:
     return (
         f"[{index}:a:0]atrim=start={start}:duration={dur},asetpts=PTS-STARTPTS,"
         f"aresample={s.audio_sample_rate},aformat=sample_fmts=fltp:channel_layouts=stereo,"
-        f"{extra}adelay=delays={delay}S:all=1[a{index}]"
+        f"{_atempo(clip.speed)}{extra}adelay=delays={delay}S:all=1[a{index}]"
     )
 
 

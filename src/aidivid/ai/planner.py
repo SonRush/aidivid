@@ -322,8 +322,17 @@ def _resolve_clip_id(tl: Timeline, call: ParsedCall) -> ParsedCall:
     return replace(call, args={**call.args, "clip_id": pick.id})
 
 
+_NEEDS_NORMAL_SPEED = frozenset({"remove_silences", "remove_fillers", "generate_captions"})
+
+
 def _edit_step(call: ParsedCall, tl: Timeline, svc: PlanServices) -> tuple[PlanStep, Timeline]:
     call = _resolve_clip_id(tl, call)
+    if call.tool in _NEEDS_NORMAL_SPEED:
+        clip_id = call.args.get("clip_id")
+        if isinstance(clip_id, str) and any(
+            c.speed != 1.0 for t in tl.tracks for c in t.clips if c.id == clip_id
+        ):
+            raise PlanStepError("el clip tiene otra velocidad: vuelve a 1 para esta herramienta")
     tag = f"cp{uuid.uuid4().hex[:6]}"
     if call.tool in _BUILDERS:
         commands, summary = _BUILDERS[call.tool](tl, call.args, svc, tag)

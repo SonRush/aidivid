@@ -14,6 +14,8 @@ from typing import Any
 from aidivid.core.captions import CaptionError, parse_captions
 from aidivid.core.effects import EffectError, parse_effect, shift_effects
 from aidivid.core.timeline import (
+    MAX_SPEED,
+    MIN_SPEED,
     Caption,
     Clip,
     EditError,
@@ -81,12 +83,13 @@ def _split(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
         id=_fresh(tl, a, "new_id"),
         media_id=clip.media_id,
         start=at,
-        source_in=clip.source_in + offset,
+        source_in=clip.source_in + round(offset * clip.speed),
         duration=clip.end - at,
         effects=shift_effects(
             tuple(e for e in clip.effects if e.type not in ("fade_in", "crossfade")), offset
         ),
         gain_db=clip.gain_db,
+        speed=clip.speed,
     )
     others = tuple(c for c in track.clips if c.id != clip.id)
     return tl.replace_track(with_clips(track, (*others, left, right)))
@@ -111,7 +114,7 @@ def _trim(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
     edge, delta = _str(a, "edge"), _int(a, "delta")
     if edge == "start":
         new = replace(
-            clip, start=clip.start + delta, source_in=clip.source_in + delta,
+            clip, start=clip.start + delta, source_in=clip.source_in + round(delta * clip.speed),
             duration=clip.duration - delta, effects=shift_effects(clip.effects, delta),
         )  # fmt: skip
     elif edge == "end":
@@ -138,7 +141,7 @@ def _roll(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
         raise EditError("el clip no tiene un vecino contiguo a su derecha")
     new_left = replace(left, duration=left.duration + delta)
     new_right = replace(
-        right, start=right.start + delta, source_in=right.source_in + delta,
+        right, start=right.start + delta, source_in=right.source_in + round(delta * right.speed),
         duration=right.duration - delta, effects=shift_effects(right.effects, delta),
     )  # fmt: skip
     others = tuple(c for c in track.clips if c.id not in (left.id, right.id))
@@ -194,6 +197,15 @@ def _number_arg(a: Mapping[str, Any], key: str, low: float, high: float) -> floa
     if isinstance(value, bool) or not isinstance(value, int | float) or not low <= value <= high:
         raise EditError(f"{key!r} debe ser un número entre {low} y {high}")
     return float(value)
+
+
+def _set_speed(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
+    """Cambia la velocidad conservando el tramo del medio: la duración en la línea se reajusta."""
+    track, clip = tl.find_clip(_str(a, "clip_id"))
+    speed = _number_arg(a, "speed", MIN_SPEED, MAX_SPEED)
+    new = replace(clip, speed=speed, duration=max(1, round(clip.source_span / speed)))
+    others = tuple(c for c in track.clips if c.id != clip.id)
+    return tl.replace_track(with_clips(track, (*others, new)))
 
 
 def _set_gain(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
@@ -267,6 +279,7 @@ def _import_captions(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
 HANDLERS: Mapping[str, Handler] = {
     "set_clip_effects": _set_effects,
     "set_clip_gain": _set_gain,
+    "set_clip_speed": _set_speed,
     "set_track_audio": _set_track_audio,
     "add_caption": _add_caption,
     "remove_caption": _remove_caption,

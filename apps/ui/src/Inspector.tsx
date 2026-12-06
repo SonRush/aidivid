@@ -101,6 +101,17 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
 
       <NumberField label={t("clipVolume")} value={clip.gain_db} min={-60} max={24} step={1} onCommit={(v) => onCommand("set_clip_gain", { clip_id: clip.id, gain_db: v })} />
       {clip.gain_db !== 0 && <button onClick={() => onCommand("set_clip_gain", { clip_id: clip.id, gain_db: 0 })}>{t("resetVolume")}</button>}
+      <label>
+        {t("speed")}
+        <select value={String(clip.speed ?? 1)} onChange={(e) => onCommand("set_clip_speed", { clip_id: clip.id, speed: Number(e.target.value) })}>
+          {[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map((v) => (
+            <option key={v} value={String(v)}>
+              {v}×
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">{t("speedHelp")}</p>
       <NumberField label={t("fadeIn")} value={Number(fade("fade_in") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_in", v)} />
       <NumberField label={t("fadeOut")} value={Number(fade("fade_out") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_out", v)} />
       <NumberField label={t("crossfade")} value={Number(fade("crossfade") ?? 0)} min={0} max={300} onCommit={(v) => setFade("crossfade", v)} />

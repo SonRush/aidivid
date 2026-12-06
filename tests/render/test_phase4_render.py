@@ -250,3 +250,25 @@ def test_crossfade_blends_the_outgoing_and_incoming_clips(tmp_path: Path) -> Non
     assert rm > 60  # a la vez hay rojo...
     assert bm > 60  # ...y azul
     assert probe_media(str(out)).duration_s == pytest.approx(4.0, abs=0.1)  # sin acortar el total
+
+
+@requires_ffmpeg
+def test_speed_changes_duration_video_and_audio_together(
+    sample_video: Path, tmp_path: Path
+) -> None:
+    normal = _render(_plan(sample_video, []), tmp_path / "normal.mp4")
+    fast_plan = _plan(sample_video, [Command("set_clip_speed", {"clip_id": "c1", "speed": 2.0})])
+    assert fast_plan.duration_frames == 25  # 50 fotogramas a doble velocidad
+    fast = _render(fast_plan, tmp_path / "fast.mp4")
+    info = probe_media(str(fast))
+    assert info.duration_s == pytest.approx(1.0, abs=0.15)
+    assert info.audio_codec is not None
+    # a 0.5 s de la salida rápida se ve lo que a 1.0 s del original
+    same = _mean_abs_diff(_frame(fast, 0.5), _frame(normal, 1.0))
+    other = _mean_abs_diff(_frame(fast, 0.5), _frame(normal, 0.5))
+    assert same < other
+    slow = _render(
+        _plan(sample_video, [Command("set_clip_speed", {"clip_id": "c1", "speed": 0.25})]),
+        tmp_path / "slow.mp4",
+    )
+    assert probe_media(str(slow)).duration_s == pytest.approx(8.0, abs=0.3)  # 0.25x = 4x de largo

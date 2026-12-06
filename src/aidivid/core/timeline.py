@@ -15,6 +15,7 @@ from aidivid.core.effects import Effect, effect_to_dict
 from aidivid.core.errors import AIDividError
 
 TrackKind = Literal["video", "audio"]
+MIN_SPEED, MAX_SPEED = 0.25, 4.0
 
 
 class EditError(AIDividError):
@@ -30,10 +31,16 @@ class Clip:
     duration: int
     effects: tuple[Effect, ...] = ()
     gain_db: float = 0.0
+    speed: float = 1.0  # de 0.25 a 4: consume `duration * speed` fotogramas del medio
 
     @property
     def end(self) -> int:
         return self.start + self.duration
+
+    @property
+    def source_span(self) -> int:
+        """Fotogramas del medio que consume el clip (más que `duration` si va acelerado)."""
+        return max(1, round(self.duration * self.speed))
 
 
 @dataclass(frozen=True)
@@ -118,6 +125,8 @@ def validate_clip(clip: Clip) -> None:
         raise EditError("la duración del clip debe ser de al menos 1 fotograma")
     if clip.source_in < 0:
         raise EditError("el punto de entrada del medio no puede ser negativo")
+    if not MIN_SPEED <= clip.speed <= MAX_SPEED:
+        raise EditError(f"la velocidad debe estar entre {MIN_SPEED} y {MAX_SPEED}")
 
 
 def check_no_overlap(clips: tuple[Clip, ...]) -> None:
@@ -170,6 +179,7 @@ def timeline_to_dict(timeline: Timeline) -> dict[str, object]:
                         "source_in": c.source_in,
                         "duration": c.duration,
                         "gain_db": c.gain_db,
+                        "speed": c.speed,
                         "effects": [effect_to_dict(e) for e in c.effects],
                     }
                     for c in t.sorted_clips()

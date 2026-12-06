@@ -10,7 +10,7 @@ from fractions import Fraction
 from aidivid.ai.providers import Word
 from aidivid.core.commands import Command
 from aidivid.core.errors import AIDividError
-from aidivid.core.timeline import Timeline
+from aidivid.core.timeline import EditError, Timeline
 
 Interval = tuple[float, float]
 FILLERS = frozenset(
@@ -93,6 +93,8 @@ def cut_commands(
     """
     track, clip = timeline.find_clip(clip_id)
     del track
+    if clip.speed != 1.0:
+        raise EditError("quitar silencios no admite clips con velocidad distinta de 1")
     fps = timeline.fps
     cuts: list[tuple[int, int]] = []
     for start_s, end_s in sorted(intervals):

@@ -81,6 +81,7 @@ class ClipOut(_Strict):
     source_in: int
     duration: int
     gain_db: float = 0.0
+    speed: float = 1.0
     effects: list[EffectOut] = Field(default_factory=list)
 
 

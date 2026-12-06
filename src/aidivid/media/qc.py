@@ -82,7 +82,7 @@ def check_timeline(timeline: Timeline, media: Mapping[str, MediaRef], ffmpeg: st
                 issues.append(Issue("error", "missing_media", message, clip.id))
                 continue
             start = float(Fraction(clip.source_in * fps[1], fps[0]))
-            length = float(Fraction(clip.duration * fps[1], fps[0]))
+            length = float(Fraction(clip.source_span * fps[1], fps[0]))
             end = start + length
             if ref.kind != "image" and ref.duration_s is not None and end > ref.duration_s + 0.1:
                 message = (

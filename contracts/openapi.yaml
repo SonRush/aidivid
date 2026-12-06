@@ -1186,6 +1186,7 @@ components:
         source_in: { type: integer, minimum: 0 }
         duration: { type: integer, minimum: 1 }
         gain_db: { type: number, default: 0 }
+        speed: { type: number, minimum: 0.25, maximum: 4, default: 1, description: "Velocidad (1 = normal). La duración en la línea ya la refleja." }
         effects:
           type: array
           items: { $ref: "#/components/schemas/Effect" }
