@@ -62,8 +62,9 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
     );
   }
 
-  const fade = (type: "fade_in" | "fade_out") => clip.effects?.find((e) => e.type === type)?.params.frames;
-  const setFade = (type: "fade_in" | "fade_out", frames: number) => {
+  type FadeType = "fade_in" | "fade_out" | "crossfade";
+  const fade = (type: FadeType) => clip.effects?.find((e) => e.type === type)?.params.frames;
+  const setFade = (type: FadeType, frames: number) => {
     const others = (clip.effects ?? []).filter((e) => e.type !== type);
     const effects = frames > 0 ? [...others, { type, params: { frames: Math.round(frames) } }] : others;
     onCommand("set_clip_effects", { clip_id: clip.id, effects });
@@ -102,6 +103,8 @@ export function Inspector({ timeline, media, clipId, fps, onCommand, onDeselect 
       {clip.gain_db !== 0 && <button onClick={() => onCommand("set_clip_gain", { clip_id: clip.id, gain_db: 0 })}>{t("resetVolume")}</button>}
       <NumberField label={t("fadeIn")} value={Number(fade("fade_in") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_in", v)} />
       <NumberField label={t("fadeOut")} value={Number(fade("fade_out") ?? 0)} min={0} max={600} onCommit={(v) => setFade("fade_out", v)} />
+      <NumberField label={t("crossfade")} value={Number(fade("crossfade") ?? 0)} min={0} max={300} onCommit={(v) => setFade("crossfade", v)} />
+      <p className="hint">{t("crossfadeHelp")}</p>
       <NumberField label={t("trackVolume")} value={track.volume_db} min={-60} max={24} onCommit={(v) => onCommand("set_track_audio", { track_id: track.id, volume_db: v })} />
       <label className="check">
         <input type="checkbox" checked={track.muted} onChange={(e) => onCommand("set_track_audio", { track_id: track.id, muted: e.target.checked })} />

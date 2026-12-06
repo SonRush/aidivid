@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from itertools import pairwise
 from pathlib import Path
 
 from aidivid.core.effects import Animated, Effect
@@ -119,6 +120,8 @@ def _video_effects(clip: Clip, fps: tuple[int, int], assets_dir: Path | None) ->
             filters.append(f"lut3d=file={quote_path(lut)}")
         elif effect.type == "fade_in":
             filters.append(f"fade=t=in:st=0:d={_sec(_frames(effect), fps)}")
+        elif effect.type == "crossfade":  # entra con transparencia sobre el clip anterior
+            filters.append(f"format=yuva420p,fade=t=in:st=0:d={_sec(_frames(effect), fps)}:alpha=1")
         elif effect.type == "fade_out":
             frames = _frames(effect)
             start = max(clip.duration - frames, 0)
@@ -127,14 +130,20 @@ def _video_effects(clip: Clip, fps: tuple[int, int], assets_dir: Path | None) ->
 
 
 def _video_chain(
-    index: int, clip: Clip, s: Settings, fps: tuple[int, int], image: bool, assets_dir: Path | None
+    index: int,
+    clip: Clip,
+    s: Settings,
+    fps: tuple[int, int],
+    image: bool,
+    assets_dir: Path | None,
+    ext: int = 0,
 ) -> str:
     num, den = fps
     w, h = s.resolution
     trim = (
         ""
         if image
-        else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + clip.duration},"
+        else f"trim=start_frame={clip.source_in}:end_frame={clip.source_in + clip.duration + ext},"
     )
     effects = "".join(f"{f}," for f in _video_effects(clip, fps, assets_dir))
     reframe = "".join(f"{f}," for f in _reframe_filters(clip, fps))
@@ -146,15 +155,17 @@ def _video_chain(
     )
 
 
-def _audio_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int]) -> str:
+def _audio_chain(index: int, clip: Clip, s: Settings, fps: tuple[int, int], ext: int = 0) -> str:
     start = _sec(clip.source_in, fps)
-    dur = _sec(clip.duration, fps)
+    dur = _sec(clip.duration + ext, fps)
     delay = round(Fraction(clip.start * fps[1], fps[0]) * s.audio_sample_rate)
     extra = ""
     if clip.gain_db:
         extra += f"volume={clip.gain_db:.3f}dB,"
+    if ext:  # su cola se funde mientras entra el clip siguiente
+        extra += f"afade=t=out:st={_sec(clip.duration, fps)}:d={_sec(ext, fps)},"
     for effect in clip.effects:
-        if effect.type == "fade_in":
+        if effect.type in ("fade_in", "crossfade"):
             extra += f"afade=t=in:st=0:d={_sec(_frames(effect), fps)},"
         elif effect.type == "fade_out":
             frames = _frames(effect)
@@ -226,6 +237,17 @@ def _canvas(timeline: Timeline, resolution: tuple[int, int]) -> tuple[int, int]:
     return (min(width, height), max(width, height)) if all(map(portrait, videos)) else resolution
 
 
+def _crossfade_tails(timeline: Timeline) -> dict[str, int]:
+    """Fotogramas que se prolonga cada clip porque el siguiente, pegado a él, se funde encima."""
+    tails: dict[str, int] = {}
+    for track in timeline.tracks:
+        for clip, following in pairwise(track.sorted_clips()):
+            fade = next((e for e in following.effects if e.type == "crossfade"), None)
+            if fade is not None and following.start == clip.end:
+                tails[clip.id] = min(_frames(fade), following.duration)
+    return tails
+
+
 def build_plan(
     timeline: Timeline,
     settings: Settings,
@@ -245,6 +267,7 @@ def build_plan(
     audio_parts: list[str] = []
     overlays: list[tuple[int, Clip]] = []
     groups: dict[str, list[int]] = {}
+    tails = _crossfade_tails(timeline)
 
     for track in timeline.tracks:  # el orden de las pistas es el orden de apilado
         for clip in track.sorted_clips():
@@ -258,16 +281,19 @@ def build_plan(
                     "divide la edición en secciones"
                 )
             is_image = ref.kind == "image"
-            inputs.append(PlanInput(ref.path, is_image, float(_sec(clip.duration, fps))))
+            ext = tails.get(clip.id, 0)
+            inputs.append(PlanInput(ref.path, is_image, float(_sec(clip.duration + ext, fps))))
             if track.kind == "video" and ref.kind in ("video", "image"):
-                video_parts.append(_video_chain(index, clip, settings, fps, is_image, assets_dir))
+                video_parts.append(
+                    _video_chain(index, clip, settings, fps, is_image, assets_dir, ext)
+                )
                 overlays.append((index, clip))
             if (
                 not track.muted
                 and ref.audio_codec
                 and (track.kind == "audio" or ref.kind == "video")
             ):
-                audio_parts.append(_audio_chain(index, clip, settings, fps))
+                audio_parts.append(_audio_chain(index, clip, settings, fps, ext))
                 groups.setdefault(track.id, []).append(index)
 
     num, den = fps
@@ -278,7 +304,7 @@ def build_plan(
     current = "base"
     for n, (index, clip) in enumerate(overlays):
         out = f"o{n}"
-        window = f"between(t,{_sec(clip.start, fps)},{_sec(clip.end, fps)})"
+        window = f"between(t,{_sec(clip.start, fps)},{_sec(clip.end + tails.get(clip.id, 0), fps)})"
         video_parts.append(f"[{current}][v{index}]overlay=eof_action=pass:enable='{window}'[{out}]")
         current = out
     ass = None

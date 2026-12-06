@@ -83,7 +83,9 @@ def _split(tl: Timeline, a: Mapping[str, Any]) -> Timeline:
         start=at,
         source_in=clip.source_in + offset,
         duration=clip.end - at,
-        effects=shift_effects(tuple(e for e in clip.effects if e.type != "fade_in"), offset),
+        effects=shift_effects(
+            tuple(e for e in clip.effects if e.type not in ("fade_in", "crossfade")), offset
+        ),
         gain_db=clip.gain_db,
     )
     others = tuple(c for c in track.clips if c.id != clip.id)

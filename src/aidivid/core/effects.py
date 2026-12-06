@@ -51,6 +51,8 @@ SPECS: Mapping[str, Mapping[str, ParamSpec]] = {
     "blur": {"sigma": ParamSpec(0.0, 50.0, 2.0)},
     "fade_in": {"frames": ParamSpec(1, 600, 15, integer=True)},
     "fade_out": {"frames": ParamSpec(1, 600, 15, integer=True)},
+    # Fundido cruzado con el clip anterior de la pista (si termina justo donde empieza este).
+    "crossfade": {"frames": ParamSpec(1, 300, 15, integer=True)},
     "reframe": {
         "center_x": ParamSpec(0.0, 1.0, 0.5, animatable=True),
         "aspect_w": ParamSpec(1, 32, 9, integer=True),

@@ -213,3 +213,40 @@ def test_vertical_reframe_exports_a_portrait_canvas(sample_video: Path, tmp_path
     assert (info.width, info.height) == (240, 320)  # 9:16, no un 16:9 con barras negras
     plain = _render(_plan(sample_video, []), tmp_path / "plain.mp4")
     assert (probe_media(str(plain)).width, probe_media(str(plain)).height) == (W, H)
+
+
+def _solid(path: Path, color: str) -> Path:
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=320x240:r=25:d=4",
+         "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)  # fmt: skip
+    return path
+
+
+@requires_ffmpeg
+def test_crossfade_blends_the_outgoing_and_incoming_clips(tmp_path: Path) -> None:
+    red, blue = _solid(tmp_path / "r.mp4", "red"), _solid(tmp_path / "b.mp4", "blue")
+    stack = CommandStack(Timeline(fps=(25, 1)))
+    stack.execute(Command("add_track", {"id": "V1", "kind": "video"}))
+    for cid, media, start in (("a", "mr", 0), ("b", "mb", 50)):
+        stack.execute(Command("insert_clip", {"id": cid, "track_id": "V1", "media_id": media,
+                                              "start": start, "source_in": 0, "duration": 50}))  # fmt: skip
+    stack.execute(Command("set_clip_effects", {"clip_id": "b", "effects": [
+        {"type": "crossfade", "params": {"frames": 25}}]}))  # fmt: skip
+    refs = {
+        "mr": replace(probe_media(str(red)), id="mr"),
+        "mb": replace(probe_media(str(blue)), id="mb"),
+    }
+    out = _render(build_plan(stack.timeline, SETTINGS, refs), tmp_path / "x.mp4")
+
+    def rgb(second: float) -> tuple[int, int, int]:
+        data = _frame(out, second)
+        return data[0], data[1], data[2]
+
+    r0, _, b0 = rgb(1.0)
+    assert r0 > 180 > b0  # solo el primero: rojo
+    r2, _, b2 = rgb(3.5)
+    assert b2 > 150 > r2  # solo el segundo: azul
+    rm, _, bm = rgb(2.5)  # a mitad del cruce
+    assert rm > 60  # a la vez hay rojo...
+    assert bm > 60  # ...y azul
+    assert probe_media(str(out)).duration_s == pytest.approx(4.0, abs=0.1)  # sin acortar el total
