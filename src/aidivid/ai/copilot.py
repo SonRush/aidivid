@@ -132,7 +132,12 @@ HIGH_LEVEL: Mapping[str, Tool] = {
         "offer",
     ),
 }
-PLAN_TOOLS: Mapping[str, Tool] = {**TOOLS, **HIGH_LEVEL}
+# `add_caption` queda fuera del plan: exige fotogramas exactos que el modelo no conoce y los
+# subtítulos del habla ya los crea `generate_captions` (centrados al pie, estilo «subtitle»).
+PLAN_TOOLS: Mapping[str, Tool] = {
+    **{k: v for k, v in TOOLS.items() if k != "add_caption"},
+    **HIGH_LEVEL,
+}
 MAX_PLAN_CALLS = 8
 _LANG = re.compile(r"^[a-z]{2}(-[A-Za-z]{2,4})?$")
 
@@ -195,9 +200,7 @@ PLAN_EXAMPLE = (
     'Ejemplo 2: peticion "deja solo la voz de la entrevista y quita silencios del clip c1" -> '
     '{"calls":[{"tool":"separate_voice","args":{"media_id":"m1"}},'
     '{"tool":"remove_silences","args":{"clip_id":"c1"}}]}. '
-    "Para subtitulos de lo que se dice usa generate_captions con el clip (nunca add_caption); "
-    "add_caption solo sirve para un texto concreto que el usuario dicte, con start y duration "
-    "en fotogramas ENTEROS. La posicion (centrado, al pie) la pone el editor, no es un argumento. "
+    "Para subtitulos (de lo que se dice, centrados al pie) usa generate_captions con el clip. "
     "Usa un paso por cada cosa que pida el usuario, en orden, y solo identificadores de <datos>. "
     "Incluye SOLO los argumentos que el usuario pida; omite los opcionales. "
     "No añadas pasos que el usuario no haya pedido."

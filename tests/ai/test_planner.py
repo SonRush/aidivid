@@ -78,17 +78,21 @@ def test_parse_plan_calls_validates_tools_and_ranges() -> None:
             parse_plan_calls(bad)
 
 
-def test_parse_plan_calls_accepts_integral_floats_but_not_text() -> None:
-    args = {"text": "hola", "start": 0.0, "duration": 150.0}
-    got = parse_plan_calls(calls(("add_caption", args)))
-    assert got[0].args["duration"] == 150
-    assert got[0].args["start"] == 0
-    for bad in (
-        {"text": "x", "start": 0, "duration": 1.5},
-        {"text": "x", "start": 0, "duration": "150"},
-    ):
-        with pytest.raises(CopilotError):
-            parse_plan_calls(calls(("add_caption", bad)))
+def test_plan_has_no_raw_add_caption_but_has_generate_captions() -> None:
+    with pytest.raises(CopilotError):
+        parse_plan_calls(calls(("add_caption", {"text": "x", "start": 0, "duration": 5})))
+    assert parse_plan_calls(calls(("generate_captions", {"clip_id": "c1"})))[0].args == {
+        "clip_id": "c1"
+    }
+
+
+@requires_ffmpeg
+def test_plan_fixes_a_wrong_clip_id_when_unambiguous(tmp_path: Path, sample_video: Path) -> None:
+    client = _plan_client(calls(("generate_captions", {"clip_id": "id-inventado"})))
+    _project(client, tmp_path, sample_video)
+    resp = client.post("/v1/ai/plans", json={"request": "pon subtítulos"})
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["steps"][0]["tool"] == "generate_captions"
 
 
 # --------------------------------------------------------------------- plan por la API
@@ -153,7 +157,8 @@ def test_plan_skips_failed_steps_and_rejects_empty(
     tmp_path: Path, sample_video: Path, silences: None
 ) -> None:
     answer = calls(
-        ("remove_silences", {"clip_id": "no-existe"}), ("generate_captions", {"clip_id": "c1"})
+        ("find_shots", {"media_id": "no-existe", "query": "perro"}),
+        ("generate_captions", {"clip_id": "c1"}),
     )
     client = _plan_client(answer)
     _project(client, tmp_path, sample_video)
@@ -161,8 +166,8 @@ def test_plan_skips_failed_steps_and_rejects_empty(
         "/v1/ai/plans", json={"request": "quita silencios, subtítulos, planos de perro y la voz"}
     ).json()
     assert [s["tool"] for s in plan["steps"]] == ["generate_captions"]
-    assert plan["skipped"][0]["tool"] == "remove_silences"
-    only_bad = _plan_client(calls(("remove_silences", {"clip_id": "no-existe"})))
+    assert plan["skipped"][0]["tool"] == "find_shots"
+    only_bad = _plan_client(calls(("find_shots", {"media_id": "no-existe", "query": "perro"})))
     _project(only_bad, tmp_path / "otro", sample_video)
     assert (
         only_bad.post(

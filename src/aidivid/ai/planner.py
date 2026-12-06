@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from aidivid.ai.copilot import (
@@ -306,7 +306,24 @@ def _offer_step(call: ParsedCall, tl: Timeline, svc: PlanServices) -> PlanStep:
     )  # fmt: skip
 
 
+def _resolve_clip_id(tl: Timeline, call: ParsedCall) -> ParsedCall:
+    """El modelo a veces manda el id del MEDIO o uno inventado: se reubica el clip real.
+
+    Solo se corrige cuando no hay ambigüedad (un clip de ese medio, o un único clip en total).
+    """
+    raw = call.args.get("clip_id")
+    clips = [c for t in tl.tracks for c in t.clips]
+    if not isinstance(raw, str) or any(c.id == raw for c in clips):
+        return call
+    by_media = [c for c in clips if c.media_id == raw]
+    pick = by_media[0] if by_media else (clips[0] if len({c.id for c in clips}) == 1 else None)
+    if pick is None:
+        return call
+    return replace(call, args={**call.args, "clip_id": pick.id})
+
+
 def _edit_step(call: ParsedCall, tl: Timeline, svc: PlanServices) -> tuple[PlanStep, Timeline]:
+    call = _resolve_clip_id(tl, call)
     tag = f"cp{uuid.uuid4().hex[:6]}"
     if call.tool in _BUILDERS:
         commands, summary = _BUILDERS[call.tool](tl, call.args, svc, tag)
