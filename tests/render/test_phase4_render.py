@@ -207,7 +207,10 @@ def test_fades_and_animated_blur_render(sample_video: Path, tmp_path: Path) -> N
 
 @requires_ffmpeg
 def test_vertical_reframe_exports_a_portrait_canvas(sample_video: Path, tmp_path: Path) -> None:
-    reframe = {"type": "reframe", "params": {"center_x": 0.5, "aspect_w": 9, "aspect_h": 16}}
+    reframe: dict[str, object] = {
+        "type": "reframe",
+        "params": {"center_x": 0.5, "aspect_w": 9, "aspect_h": 16},
+    }
     out = _render(_plan(sample_video, [_effects(reframe)]), tmp_path / "vertical.mp4")
     info = probe_media(str(out))
     assert (info.width, info.height) == (240, 320)  # 9:16, no un 16:9 con barras negras
