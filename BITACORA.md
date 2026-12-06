@@ -148,3 +148,12 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 - **Verificado en vivo:** subtítulos (auto, SRT con acentos, título, tercio inferior), crossfade en render real, velocidad 2× (10 s→5 s) en UI y exportación, EDL/FCPXML ida y vuelta, MCP, multicámara exacta, h264/hevc/vp9/prores, -16 LUFS, QC. 370 pruebas, cobertura 90 %, e2e verde.
 - **Límites conocidos:** los subtítulos conservan su posición tras cambiar velocidad (regenerar); EDL/FCPXML no llevan velocidad ni crossfade; captura/RTMP sin dispositivos reales; seguimiento de cara necesita descargar un modelo (requiere permiso); Piper no instalado.
 - **[PENDIENTE]** F-18 clonación/doblaje, F-21 seguimiento real, F-22 B-roll, nodos de color/HSL, rampas de velocidad, velocidad en EDL/FCPXML, navegación por teclado. CI de los últimos pushes no observado.
+
+### 2026-12-06 — Seguimiento de rostro, color, rampas y B-roll
+- **F-21:** YuNet (MIT, 232 589 B, descargado con permiso a `models/face/`, SHA-256 en el manifiesto); `reframe_vertical` sigue al rostro principal si se omite `center_x`. Probado con el video de VidTest (19/20 muestras).
+- **EDL:** lleva velocidad (`M2`) y la recupera al importar. FCPXML sigue sin llevarla.
+- **F-10 (color):** efectos `hsl` y `color_balance` + panel «Color» (la pila de efectos es la cadena de nodos en serie; sin grafo paralelo ni máscaras).
+- **F-08:** `speed_ramp` escalonada (2–16 escalones) con ripple y audio sincronizado.
+- **F-22:** `suggest_broll` (CLIP sobre la biblioteca, plan revisable, pista nueva silenciada). CLIP rinde peor con español.
+- **Verificado:** 393 pruebas, cobertura ~90 %, CI verde (83914d5).
+- **[PENDIENTE / bloqueado por permiso]** F-18: clonación de voz y doblaje necesitan descargar modelos (voces Piper por idioma y un modelo de clonación, con licencias a revisar) e instalar Piper (GPL, proceso externo). No se ha hecho nada sin tu autorización.
