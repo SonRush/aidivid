@@ -17,6 +17,12 @@ Convenciones: `[DECISIÓN]` tomada por el agente (revisable) · `[PENDIENTE]` tr
 
 ## Entradas
 
+### UI de editor (rediseño a pantalla única)
+- **Hecho:** `apps/ui` ahora es un editor: `App.tsx` (inicio) → `Editor.tsx` con `MediaBin`, `Monitor`, `TimelineView`, `Inspector`, `AssistantDock`, `ExportDialog` y `ToolsDialog` (envuelve `ToolsPanel` y `AIPanel` sin perder ayudas ni motivos de botones desactivados). e2e reescrito (importar, arrastrar medio, Espacio, C, mover/recortar, forma de onda, propiedades, herramientas, exportar, reabrir) con axe en verde; el e2e trabaja en `apps/ui/.e2e-work` (ignorado), no en el Temp de C:.
+- **[DECISIÓN]** Vista previa del monitor: dos elementos (`video` del clip de video superior y `audio` del clip de audio) sincronizados con el cabezal; no es un compositor, así que no mezcla varios clips de video ni aplica efectos/fundidos en pantalla.
+- **[DECISIÓN]** `AssistantDock.tsx` es el único punto de integración del chat: otra sesión debe reemplazar ese archivo (mismo nombre/props).
+- **[PENDIENTE]** Cambiar el audio de un clip (voz/resto) desde la línea de tiempo; selección múltiple; mover entre pistas con teclado; miniaturas por fotograma (hoy una miniatura repetida); redimensionar paneles; arrastrar desde «Buscar plano» a la línea de tiempo; probado solo en Edge/Chromium.
+
 ### Fase 3 — Núcleo de edición y exportación (completada con reservas)
 - **Hecho:** timeline inmutable + comandos (dividir, mover, recortar, slip, roll, eliminar con/sin cierre de hueco, duplicar, marcadores) + deshacer/rehacer + transacciones; propiedad Hypothesis (aplicar y deshacer todo = estado inicial); *snapping*; OTIO; diario de recuperación; plan de render determinista con *golden*; exportación con cola, progreso, cancelación, verificación con ffprobe y fallback de codificadores; perfiles MP4 H.264/H.265, WebM VP9, MOV ProRes; forma de onda; UI de timeline con atajos (Ctrl+Z / Ctrl+Y / Supr); e2e con edición y exportación; fuzzing básico de importación; `doctor` informa del codificador H.264.
 - **[DECISIÓN]** Progreso por sondeo en vez de SSE; tiempos en fotogramas enteros; el audio de los clips de vídeo se mezcla automáticamente (ver ADR-0008).
