@@ -116,7 +116,14 @@ def test_media_tools(tmp_path: Path, sample_video: Path) -> None:
     assert any(n.endswith("-solo-voz.mp4") for n in names)
     assert any(n.endswith("-sin-voz.mp4") for n in names)
     assert all(Path(p).is_relative_to(folder / "ai-output") for p in stems)
-    cut = client.post("/v1/ai/background-removal", json={"media_id": media}).json()["files"]
+    refused = client.post("/v1/ai/background-removal", json={"media_id": media})
+    assert refused.status_code == 422  # un video no es una imagen
+    picture = tmp_path / "foto.png"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1", "-frames:v", "1",
+         str(picture)], check=True)  # fmt: skip
+    image = client.post("/v1/media", json={"path": str(picture)}).json()["id"]
+    cut = client.post("/v1/ai/background-removal", json={"media_id": image}).json()["files"]
     assert Path(cut[0]).suffix == ".png"
     assert client.post("/v1/ai/stems", json={"media_id": "nope"}).status_code == 404
 

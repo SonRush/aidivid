@@ -92,6 +92,8 @@ def install_tools_routes(app: FastAPI, service: ProjectService, tools: AITools) 
         if tools.matting is None:
             raise unavailable("quitar fondo")
         ref = service.media(body.media_id)
+        if ref.kind != "image":
+            raise ApiError(422, "Solo para imágenes", "Quitar fondo solo funciona con imágenes")
         target = _out_dir(service) / f"sin-fondo-{_stamp()}.png"
         try:
             done = tools.matting.remove(Path(ref.path), target)
