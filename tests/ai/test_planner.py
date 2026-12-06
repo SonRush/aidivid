@@ -78,6 +78,19 @@ def test_parse_plan_calls_validates_tools_and_ranges() -> None:
             parse_plan_calls(bad)
 
 
+def test_parse_plan_calls_accepts_integral_floats_but_not_text() -> None:
+    args = {"text": "hola", "start": 0.0, "duration": 150.0}
+    got = parse_plan_calls(calls(("add_caption", args)))
+    assert got[0].args["duration"] == 150
+    assert got[0].args["start"] == 0
+    for bad in (
+        {"text": "x", "start": 0, "duration": 1.5},
+        {"text": "x", "start": 0, "duration": "150"},
+    ):
+        with pytest.raises(CopilotError):
+            parse_plan_calls(calls(("add_caption", bad)))
+
+
 # --------------------------------------------------------------------- plan por la API
 @requires_ffmpeg
 def test_multistep_plan_applies_as_one_undo(

@@ -195,6 +195,9 @@ PLAN_EXAMPLE = (
     'Ejemplo 2: peticion "deja solo la voz de la entrevista y quita silencios del clip c1" -> '
     '{"calls":[{"tool":"separate_voice","args":{"media_id":"m1"}},'
     '{"tool":"remove_silences","args":{"clip_id":"c1"}}]}. '
+    "Para subtitulos de lo que se dice usa generate_captions con el clip (nunca add_caption); "
+    "add_caption solo sirve para un texto concreto que el usuario dicte, con start y duration "
+    "en fotogramas ENTEROS. La posicion (centrado, al pie) la pone el editor, no es un argumento. "
     "Usa un paso por cada cosa que pida el usuario, en orden, y solo identificadores de <datos>. "
     "Incluye SOLO los argumentos que el usuario pida; omite los opcionales. "
     "No añadas pasos que el usuario no haya pedido."
@@ -218,7 +221,19 @@ def build_prompt(request: str, data: str, tools: Mapping[str, Tool] = TOOLS) -> 
     return system, user
 
 
+def _lenient_int(value: object) -> object:
+    """Los modelos pequeños mandan 150.0 por 150: se acepta solo si es un entero exacto.
+
+    El texto ("150") sigue rechazado a propósito: la lista blanca es estricta con los tipos.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    return value
+
+
 def check_arg(tool: str, key: str, kind: type, value: object, spec: Tool | None = None) -> object:
+    if kind is int:
+        value = _lenient_int(value)
     ok = (
         isinstance(value, bool)
         if kind is bool
